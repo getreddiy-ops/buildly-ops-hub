@@ -2,6 +2,32 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+const VOICE_OFF = "Voice isn't switched on yet. You can keep typing.";
+
+/**
+ * Turns an edge-function failure into a plain message. Voice must never block typing,
+ * so raw errors like "Failed to send a request to the Edge Function" never reach the screen.
+ */
+export async function friendlyVoiceError(error: unknown, fallback: string): Promise<string> {
+  const err = error as { name?: string; message?: string; context?: Response } | null;
+  if (err?.name === "FunctionsFetchError" || err?.name === "FunctionsRelayError") return VOICE_OFF;
+  if (err?.name === "FunctionsHttpError") {
+    const status = err.context?.status ?? 0;
+    if (status === 503 || status === 404) return VOICE_OFF;
+    if (status === 429) return "Voice is busy right now. Try again in a moment, or keep typing.";
+    if (status === 402) return "Voice is paused for this account. You can keep typing.";
+    if (status === 401) return "Please sign in again to use voice. You can keep typing.";
+    try {
+      const body = await err.context?.clone().json();
+      if (typeof body?.error === "string" && !/elevenlabs|edge function/i.test(body.error)) return body.error;
+    } catch { /* not JSON */ }
+    return fallback;
+  }
+  const message = err?.message ?? "";
+  if (!message || /edge function|fetch|network|elevenlabs/i.test(message)) return fallback;
+  return message;
+}
+
 /** Volume level (0..1) under which the mic counts as silent in talk mode. */
 const SILENCE_LEVEL = 0.02;
 const SILENCE_AFTER_SPEECH_MS = 1400;
@@ -129,9 +155,9 @@ export function useVoiceRecorder(onTranscript: (text: string) => void) {
           const text = (data?.text ?? "").trim();
           if (!text) toast.error("I couldn't hear that clearly. Try again or type your answer.");
           else onTranscript(text);
-        } catch (error: any) {
+        } catch (error: unknown) {
           if (!alive.current) return;
-          toast.error(error?.message ?? "Voice transcription failed. You can keep typing.");
+          toast.error(await friendlyVoiceError(error, "Voice didn't work that time. You can keep typing."));
         } finally {
           if (alive.current) setTranscribing(false);
         }
@@ -184,6 +210,8 @@ export function useVoiceRecorder(onTranscript: (text: string) => void) {
   return { recording, transcribing, start, stop };
 }
 
+let voiceOffNoticeShown = false;
+
 /** Text → ElevenLabs speech through the voice-speak edge function. */
 export function useVoiceSpeaker() {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
@@ -225,10 +253,13 @@ export function useVoiceSpeaker() {
       };
       setSpeakingId(id);
       await audio.play();
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (request !== playback.current) return;
       // Voice should never block the workflow. The text is always visible.
-      toast.error(error?.message ?? "Ava's voice is unavailable right now. Continue with text.");
+      const message = await friendlyVoiceError(error, "The spoken voice isn't available right now. The text is all here.");
+      if (request !== playback.current) return;
+      // Spoken replies are optional: say so once per session, not on every question.
+      if (!voiceOffNoticeShown) { voiceOffNoticeShown = true; toast.error(message); }
     } finally {
       if (request === playback.current) setLoadingId((cur) => (cur === id ? null : cur));
     }
