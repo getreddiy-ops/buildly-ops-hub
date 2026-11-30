@@ -3,6 +3,7 @@ export type SetupFacts = {
   estimateCount: number;
   sentEstimateCount: number;
   customerCount: number;
+  jobCount: number;
   memberCount: number;
   paymentsOn: boolean;
   quickbooksConnected: boolean;
@@ -19,6 +20,7 @@ export type ChecklistItem = {
 export function buildChecklist(facts: SetupFacts): ChecklistItem[] {
   return [
     { key: "estimate", label: "Send your first estimate", to: "/app/estimates", done: facts.sentEstimateCount > 0 },
+    { key: "job", label: "Turn a won estimate into a job", to: "/app/estimates", done: facts.jobCount > 0 },
     { key: "logo", label: "Add your logo", to: "/app/branding", done: facts.hasLogo },
     { key: "customer", label: "Add a customer", to: "/app/customers", done: facts.customerCount > 0 },
     { key: "crew", label: "Get your crew clocking in", to: "/app/crew", done: facts.memberCount > 1 },

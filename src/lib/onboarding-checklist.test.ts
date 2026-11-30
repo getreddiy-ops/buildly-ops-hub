@@ -6,6 +6,7 @@ const fresh: SetupFacts = {
   estimateCount: 0,
   sentEstimateCount: 0,
   customerCount: 0,
+  jobCount: 0,
   memberCount: 1,
   paymentsOn: false,
   quickbooksConnected: false,
@@ -24,6 +25,11 @@ describe("onboarding checklist", () => {
     expect(buildChecklist(sent).find((item) => item.key === "estimate")?.done).toBe(true);
   });
 
+  it("counts the first job once an estimate becomes one", () => {
+    expect(buildChecklist(fresh).find((item) => item.key === "job")?.done).toBe(false);
+    expect(buildChecklist({ ...fresh, jobCount: 1 }).find((item) => item.key === "job")?.done).toBe(true);
+  });
+
   it("is complete without QuickBooks, since QuickBooks is optional", () => {
     const allButQuickBooks = {
       ...fresh,
@@ -31,6 +37,7 @@ describe("onboarding checklist", () => {
       estimateCount: 1,
       sentEstimateCount: 1,
       customerCount: 1,
+      jobCount: 1,
       memberCount: 2,
       paymentsOn: true,
     };

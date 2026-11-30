@@ -29,12 +29,13 @@ export function GetStartedCard({ orgId, justFinishedSetup }: { orgId: string; ju
     setDismissed(readDismissed(orgId));
     let cancelled = false;
     (async () => {
-      const [orgRes, estimatesRes, sentRes, customersRes, membersRes, qbRes] = await Promise.all([
+      const [orgRes, estimatesRes, sentRes, customersRes, jobsRes, membersRes, qbRes] = await Promise.all([
         supabase.from("organizations").select("logo_url,stripe_charges_enabled").eq("id", orgId).maybeSingle(),
         supabase.from("estimates").select("id", { count: "exact", head: true }).eq("organization_id", orgId),
         supabase.from("estimates").select("id", { count: "exact", head: true }).eq("organization_id", orgId)
           .in("status", ["sent", "approved"]),
         supabase.from("customers").select("id", { count: "exact", head: true }).eq("organization_id", orgId),
+        supabase.from("org_jobs").select("id", { count: "exact", head: true }).eq("organization_id", orgId),
         supabase.from("organization_members").select("user_id", { count: "exact", head: true }).eq("organization_id", orgId),
         supabase.from("quickbooks_connections").select("organization_id", { count: "exact", head: true }).eq("organization_id", orgId),
       ]);
@@ -44,6 +45,7 @@ export function GetStartedCard({ orgId, justFinishedSetup }: { orgId: string; ju
         estimateCount: estimatesRes.count ?? 0,
         sentEstimateCount: sentRes.count ?? 0,
         customerCount: customersRes.count ?? 0,
+        jobCount: jobsRes.count ?? 0,
         memberCount: membersRes.count ?? 1,
         paymentsOn: Boolean(orgRes.data?.stripe_charges_enabled),
         quickbooksConnected: (qbRes.count ?? 0) > 0,
