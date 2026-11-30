@@ -17,7 +17,7 @@ export default function Features() {
     <MarketingShell>
       <SEO
         title="Contractor OS Features — FastTract"
-        description="Connect contractor customers, estimates, jobs, scheduling, crew time, invoices, and job costing in FastTract. AI is optional."
+        description="Connect contractor customers, estimates, jobs, scheduling, crew time, invoices, and job costing in FastTract, with a built-in AI assistant."
         path="/features"
       />
       <section className="mx-auto max-w-4xl px-4 pt-16 pb-10 text-center sm:px-6 lg:px-8 lg:pt-24">
