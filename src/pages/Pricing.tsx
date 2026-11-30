@@ -36,12 +36,13 @@ export default function Pricing() {
   const { user, activeOrg } = useAuth();
   const navigate = useNavigate();
   const { openCheckout, loading } = usePaddleCheckout();
-  const { isActive } = useSubscription();
+  const { isActive, subscription } = useSubscription();
 
   const onCta = async (tier: Tier) => {
     if (!user) { navigate("/signup"); return; }
     if (!activeOrg) { navigate("/onboarding"); return; }
-    if (isActive) { navigate("/app/billing"); return; }
+    // Active plans and trials are managed from Billing, and a company with no trial yet starts it there (no card).
+    if (isActive || !subscription) { navigate("/app/billing"); return; }
     if (activeOrg.role !== "owner") {
       toast.error("Only the organization owner can subscribe.");
       return;
@@ -90,10 +91,10 @@ export default function Pricing() {
         <div className="mb-12 text-center">
           <h1 className="text-4xl font-semibold tracking-tight">One plan for your contractor operations.</h1>
           <p className="mt-3 text-muted-foreground">Try FastTract free for 7 days. Billed monthly per company. Cancel anytime.</p>
-          <p className="mt-1 text-xs text-muted-foreground">Card required · No charge until the trial ends</p>
+          <p className="mt-1 text-xs text-muted-foreground">No card needed · Includes 5 AI estimates</p>
         </div>
         <h2 className="mb-2 text-center text-xl font-medium tracking-tight">FastTract Core</h2>
-        <p className="mb-6 text-center text-sm text-muted-foreground">AI features are optional and not available in this launch plan. Bring-your-own AI connections are planned for later.</p>
+        <p className="mb-6 text-center text-sm text-muted-foreground">Every plan includes the built-in AI assistant, with a monthly limit on AI estimates.</p>
         <div className="mx-auto grid max-w-xl gap-6">
           {PLANS.map((plan) => {
             const t = TIERS[plan.tier];

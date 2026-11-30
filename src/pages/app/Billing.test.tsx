@@ -7,12 +7,19 @@ type MockSubscription = {
   status: string;
   current_period_end: string | null;
   cancel_at_period_end?: boolean;
+  price_id?: string;
 };
+
+type MockTrial =
+  | { kind: "none" }
+  | { kind: "active"; daysLeft: number; endsAt: string }
+  | { kind: "ended"; endedAt: string | null };
 
 const {
   openCheckout,
   refetch,
   invoke,
+  rpc,
   trackTrialStart,
   toastSuccess,
   subscriptionState,
@@ -20,6 +27,7 @@ const {
   openCheckout: vi.fn(),
   refetch: vi.fn(),
   invoke: vi.fn(),
+  rpc: vi.fn(),
   trackTrialStart: vi.fn(),
   toastSuccess: vi.fn(),
   subscriptionState: {
@@ -28,6 +36,8 @@ const {
     isPastDue: false,
     isOwner: true,
     tier: null as "base" | "plus" | "premium" | null,
+    trial: { kind: "none" } as MockTrial,
+    isFreeTrial: false,
     loading: false,
   },
 }));
@@ -45,7 +55,7 @@ vi.mock("@/hooks/usePaddleCheckout", () => ({
   usePaddleCheckout: () => ({ openCheckout, loading: false }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { functions: { invoke } },
+  supabase: { functions: { invoke }, rpc },
 }));
 vi.mock("@/lib/paddle", () => ({ getPaddleEnvironment: () => "live" }));
 vi.mock("@/lib/gtag", () => ({ trackTrialStart }));
@@ -64,7 +74,10 @@ describe("Billing checkout activation", () => {
     subscriptionState.isOwner = true;
     subscriptionState.tier = null;
     subscriptionState.loading = false;
+    subscriptionState.trial = { kind: "none" };
+    subscriptionState.isFreeTrial = false;
     openCheckout.mockReset();
+    rpc.mockReset();
     refetch.mockReset();
     invoke.mockReset();
     trackTrialStart.mockReset();
@@ -141,12 +154,55 @@ describe("Billing checkout activation", () => {
     expect(screen.getByText("FastTract")).toBeInTheDocument();
     expect(screen.queryByText("FastTract Plus")).not.toBeInTheDocument();
     expect(screen.queryByText("FastTract Premium")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /start 7-day free trial/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^subscribe$/i }));
 
     await waitFor(() => expect(openCheckout).toHaveBeenCalledWith({
       priceId: "contractor_os_pro_monthly",
       customerEmail: "owner@example.com",
       customData: { userId: "user-1", orgId: "org-1" },
     }));
+  });
+
+  it("starts the no-card free trial for a new company", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    render(
+      <MemoryRouter initialEntries={["/app/billing"]}>
+        <Billing />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /start free trial/i }));
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("start_free_trial", {
+      p_organization_id: "org-1",
+      p_environment: "live",
+    }));
+    expect(openCheckout).not.toHaveBeenCalled();
+    await waitFor(() => expect(refetch).toHaveBeenCalled());
+  });
+
+  it("lets a company on the free trial pick a plan through checkout, not the billing portal", async () => {
+    openCheckout.mockResolvedValue(undefined);
+    subscriptionState.subscription = { status: "trialing", current_period_end: "2026-12-07T12:00:00Z", price_id: "fasttract_trial" };
+    subscriptionState.isActive = true;
+    subscriptionState.tier = "base";
+    subscriptionState.trial = { kind: "active", daysLeft: 5, endsAt: "2026-12-07T12:00:00Z" };
+    subscriptionState.isFreeTrial = true;
+    render(
+      <MemoryRouter initialEntries={["/app/billing"]}>
+        <Billing />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("5 days left")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /manage subscription/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /choose this plan/i })[0]);
+
+    await waitFor(() => expect(openCheckout).toHaveBeenCalledWith({
+      priceId: "contractor_os_pro_monthly",
+      customerEmail: "owner@example.com",
+      customData: { userId: "user-1", orgId: "org-1" },
+    }));
+    expect(invoke).not.toHaveBeenCalled();
   });
 });

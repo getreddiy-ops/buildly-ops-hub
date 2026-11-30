@@ -11,7 +11,7 @@ import { usePaddleCheckout } from "@/hooks/usePaddleCheckout";
 import { supabase } from "@/integrations/supabase/client";
 import { getPaddleEnvironment } from "@/lib/paddle";
 import { toast } from "sonner";
-import { TIERS, type Tier } from "@/lib/tiers";
+import { FREE_TRIAL, TIERS, type Tier } from "@/lib/tiers";
 import { trackTrialStart } from "@/lib/gtag";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +43,10 @@ const PLAN_FEATURES: Record<Tier, string[]> = {
 
 export default function Billing() {
   const { user, activeOrg } = useAuth();
-  const { subscription, isActive, isPastDue, isOwner, tier, loading, refetch } = useSubscription();
+  const { subscription, isActive, isPastDue, isOwner, tier, trial, isFreeTrial, loading, refetch } = useSubscription();
+  const [trialStarting, setTrialStarting] = useState(false);
+  // During the free trial nothing is paid yet, so plans open checkout rather than the billing portal.
+  const hasPaidPlan = isActive && !isFreeTrial;
   const { openCheckout, loading: checkoutLoading } = usePaddleCheckout();
   const [portalLoading, setPortalLoading] = useState(false);
   const [pendingTier, setPendingTier] = useState<Tier | null>(null);
@@ -74,11 +77,11 @@ export default function Billing() {
   }, [activationState, refetch]);
 
   useEffect(() => {
-    if (activationState !== "verifying" || !isActive) return;
+    if (activationState !== "verifying" || !hasPaidPlan) return;
     setActivationState("idle");
     if (subscription?.status === "trialing") trackTrialStart();
     toast.success("Subscription activated — your plan is ready.");
-  }, [activationState, isActive, subscription?.status]);
+  }, [activationState, hasPaidPlan, subscription?.status]);
 
   const subscribeTo = async (target: Tier) => {
     if (!activeOrg) return;
@@ -86,7 +89,7 @@ export default function Billing() {
       toast.error("Only the organization owner can subscribe.");
       return;
     }
-    if (isActive) {
+    if (hasPaidPlan) {
       await onManage();
       return;
     }
@@ -103,6 +106,23 @@ export default function Billing() {
     } finally {
       setPendingTier(null);
     }
+  };
+
+  const onStartTrial = async () => {
+    if (!activeOrg) return;
+    setTrialStarting(true);
+    const { error } = await supabase.rpc("start_free_trial", {
+      p_organization_id: activeOrg.organization_id,
+      p_environment: getPaddleEnvironment(),
+    });
+    setTrialStarting(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    trackTrialStart();
+    toast.success(`Your ${FREE_TRIAL.days}-day free trial has started.`);
+    void refetch();
   };
 
   const onManage = async () => {
@@ -169,7 +189,45 @@ export default function Billing() {
             </Card>
           )}
 
-          {isActive && tier && (
+          {trial.kind === "active" && (
+            <Card className="border-primary/40 p-6">
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-semibold">Free trial</h3>
+                <Badge>{trial.daysLeft === 1 ? "1 day left" : `${trial.daysLeft} days left`}</Badge>
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                No card on file, so nothing is charged. The trial ends {new Date(trial.endsAt).toLocaleDateString()} and includes {FREE_TRIAL.aiEstimates} AI estimates. Pick a plan below any time to keep going after that.
+              </p>
+            </Card>
+          )}
+
+          {trial.kind === "ended" && !isActive && (
+            <Card role="alert" className="border-amber-500/50 bg-amber-500/5 p-6">
+              <h3 className="text-lg font-semibold">Your free trial has ended</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Everything you added is saved. Pick a plan below to keep using FastTract.
+              </p>
+            </Card>
+          )}
+
+          {!subscription && isOwner && (
+            <Card className="p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold">Try FastTract free for {FREE_TRIAL.days} days</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    No card needed. Includes {FREE_TRIAL.aiEstimates} AI estimates.
+                  </p>
+                </div>
+                <Button onClick={onStartTrial} disabled={trialStarting}>
+                  {trialStarting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Start free trial
+                </Button>
+              </div>
+            </Card>
+          )}
+
+          {hasPaidPlan && tier && (
             <Card className="p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -206,14 +264,14 @@ export default function Billing() {
             </Card>
           )}
 
-          <div className={cn("grid gap-4", isActive ? "md:grid-cols-3" : "md:grid-cols-1")}>
-            {(isActive && tier ? ORDER : NEW_CUSTOMER_PLANS).map((t) => {
+          <div className={cn("grid gap-4", hasPaidPlan || trial.kind !== "none" ? "md:grid-cols-3" : "md:grid-cols-1")}>
+            {(hasPaidPlan || trial.kind !== "none" ? ORDER : NEW_CUSTOMER_PLANS).map((t) => {
               const plan = TIERS[t];
-              const isCurrent = isActive && tier === t;
+              const isCurrent = hasPaidPlan && tier === t;
               const currentIdx = tier ? ORDER.indexOf(tier) : -1;
               const targetIdx = ORDER.indexOf(t);
-              const action = !isActive
-                ? "Start 7-day free trial"
+              const action = !hasPaidPlan
+                ? trial.kind === "none" ? "Subscribe" : "Choose this plan"
                 : isCurrent
                 ? "Current plan"
                 : targetIdx > currentIdx
