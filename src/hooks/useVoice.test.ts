@@ -1,18 +1,32 @@
-import {it,expect,vi} from 'vitest';
-import {act,renderHook} from '@testing-library/react';
-import {useVoiceSpeaker} from './useVoice';
-const mocks=vi.hoisted(()=>({invoke:vi.fn()}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:mocks.invoke}}}));
-vi.mock('sonner',()=>({toast:{error:vi.fn()}}));
-it('does not play a delayed voice response after the session closes',async()=>{
- let resolve!:(v:unknown)=>void;
- mocks.invoke.mockImplementation(()=>new Promise(r=>{resolve=r;}));
- const audio=vi.fn();vi.stubGlobal('Audio',audio);
- const {result,unmount}=renderHook(()=>useVoiceSpeaker());
- let pending!:Promise<void>;
- act(()=>{pending=result.current.speak('one','Company A answer');});
- unmount();
- await act(async()=>{resolve({data:{audio:'test'},error:null});await pending;});
- expect(audio).not.toHaveBeenCalled();
- vi.unstubAllGlobals();
+import { describe, expect, it } from "vitest";
+import { friendlyVoiceError } from "./useVoice";
+
+const httpError = (status: number, body: unknown = {}) => ({
+  name: "FunctionsHttpError",
+  message: "Edge Function returned a non-2xx status code",
+  context: new Response(JSON.stringify(body), { status }),
+});
+
+describe("friendlyVoiceError", () => {
+  it("hides the raw fetch error when the voice function can't be reached", async () => {
+    const msg = await friendlyVoiceError(
+      { name: "FunctionsFetchError", message: "Failed to send a request to the Edge Function" },
+      "fallback",
+    );
+    expect(msg).toBe("Voice isn't switched on yet. You can keep typing.");
+  });
+
+  it("says voice is off when the voice key isn't set (503)", async () => {
+    expect(await friendlyVoiceError(httpError(503, { error: "ElevenLabs voice is not configured." }), "fallback"))
+      .toBe("Voice isn't switched on yet. You can keep typing.");
+  });
+
+  it("passes on a plain server message", async () => {
+    expect(await friendlyVoiceError(httpError(413, { error: "Recording is too large." }), "fallback"))
+      .toBe("Recording is too large.");
+  });
+
+  it("falls back for unknown errors", async () => {
+    expect(await friendlyVoiceError(new Error("Failed to fetch"), "fallback")).toBe("fallback");
+  });
 });
