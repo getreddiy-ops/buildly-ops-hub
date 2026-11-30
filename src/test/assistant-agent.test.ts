@@ -11,7 +11,7 @@ function fakeClient(data: Record<string, Array<Record<string, unknown>>>) {
       const call: Call = { table, ops: [] };
       calls.push(call);
       const q: Record<string, unknown> = {};
-      for (const op of ["select", "eq", "neq", "in", "ilike", "gte", "lte", "lt", "order", "limit"]) {
+      for (const op of ["select", "eq", "neq", "in", "ilike", "gte", "lte", "lt", "is", "order", "limit"]) {
         q[op] = (...args: unknown[]) => { call.ops.push([op, args]); return q; };
       }
       q.then = (resolve: (v: unknown) => unknown) => resolve({ data: data[table] ?? [], error: null });
@@ -55,7 +55,7 @@ describe("runReadTool", () => {
   });
 
   it("totals job hours from approved hours and clock times, skipping rejected and open entries", async () => {
-    const { client } = fakeClient({ time_entries: [
+    const { client } = fakeClient({ contractor_time_entries: [
       { user_id: "u1", clock_in: "2026-11-10T08:00:00Z", clock_out: "2026-11-10T16:30:00Z", approved_hours: null, status: "pending" },
       { user_id: "u2", clock_in: "2026-11-10T08:00:00Z", clock_out: "2026-11-10T12:00:00Z", approved_hours: 3.5, status: "approved" },
       { user_id: "u2", clock_in: "2026-11-11T08:00:00Z", clock_out: "2026-11-11T20:00:00Z", approved_hours: null, status: "rejected" },
@@ -63,6 +63,66 @@ describe("runReadTool", () => {
     ] });
     const out = await runReadTool(client, "org-A", "get_job_hours", { job_id: "j1" });
     expect(out).toMatchObject({ total_hours: 12, still_clocked_in: 1, workers: 2 });
+  });
+});
+
+describe("assistant v1 lookups", () => {
+  const now = new Date("2026-11-30T17:00:00Z"); // 9 AM in California
+  const pst = { userId: "me", tzOffsetMinutes: 480 };
+
+  it("marks a line 'needs price' when the price book has nothing", async () => {
+    const { client } = fakeClient({});
+    const out = await runReadTool(client, "org-A", "search_price_book", { query: "cedar shakes" }) as { needs_price: boolean; note: string };
+    expect(out.needs_price).toBe(true);
+    expect(out.note).toMatch(/needs price/);
+  });
+
+  it("returns price book items with what the company pays versus charges", async () => {
+    const { client } = fakeClient({ materials: [{ name: "2x6 PT 12ft", unit: "ea", unit_cost: 14.2 }], invoice_item_catalog: [{ description: "Deck framing 2x6", unit: "lf", unit_price: 9 }] });
+    const out = await runReadTool(client, "org-A", "search_price_book", { query: "pressure treated 2x6" }) as { items: Array<{ kind: string; price: number }> };
+    expect(out.items.map((i) => [i.kind, i.price])).toEqual([["cost", 14.2], ["sell_price", 9]]);
+  });
+
+  it("uses the owner's local day and flags crew not clocked in", async () => {
+    const { client, calls } = fakeClient({
+      org_jobs: [{ id: "j1", title: "Smith deck", status: "scheduled", scheduled_start: "2026-11-30T15:00:00Z" }],
+      org_crew_assignments: [{ job_id: "j1", user_id: "u1" }, { job_id: "j1", user_id: "u2" }],
+      contractor_time_entries: [{ user_id: "u1", job_id: "j1", job_title: "Smith deck", clock_in: "2026-11-30T15:05:00Z" }],
+      profiles: [{ id: "u1", full_name: "Ana" }, { id: "u2", full_name: "Ben" }],
+    });
+    const out = await runReadTool(client, "org-A", "who_is_working", {}, now, pst) as { day: string; jobs: Array<{ not_clocked_in: string[] }>; clocked_in_now: Array<{ name: string }> };
+    expect(out.day).toBe("2026-11-30");
+    expect(calls.find((c) => c.table === "org_jobs")!.ops).toContainEqual(["gte", ["scheduled_start", "2026-11-30T08:00:00.000Z"]]);
+    expect(out.jobs[0].not_clocked_in).toEqual(["Ben"]);
+    expect(out.clocked_in_now.map((c) => c.name)).toEqual(["Ana"]);
+  });
+
+  it("opens the rundown with how many things need the owner", async () => {
+    const { client } = fakeClient({
+      org_jobs: [{ id: "j9", title: "Lee roof", status: "completed", updated_at: "2026-11-20T00:00:00Z" }],
+      org_invoices: [],
+      estimates: [{ id: "e1", title: "Park fence", total: 4000, updated_at: "2026-11-10T00:00:00Z" }],
+    });
+    const out = await runReadTool(client, "org-A", "what_needs_you", {}, now, pst) as { opening_line: string; items: Array<{ kind: string }> };
+    expect(out.items.map((i) => i.kind)).toEqual(expect.arrayContaining(["not_invoiced", "estimates_waiting"]));
+    expect(out.opening_line).toMatch(/^\d+ things? needs? you\.$/);
+  });
+
+  it("finds the job the person talking last clocked in to", async () => {
+    const { client, calls } = fakeClient({ contractor_time_entries: [{ job_id: "j1", job_title: "Smith deck", clock_in: "2026-11-30T15:00:00Z", clock_out: "2026-11-30T16:40:00Z" }], org_jobs: [{ id: "j1", title: "Smith deck" }] });
+    const out = await runReadTool(client, "org-A", "my_last_job_site", {}, now, pst) as { job_title: string; still_clocked_in: boolean };
+    expect(out).toMatchObject({ job_title: "Smith deck", still_clocked_in: false });
+    expect(calls[0].ops).toContainEqual(["eq", ["user_id", "me"]]);
+  });
+
+  it("compares a bid with past unit prices", async () => {
+    const { client } = fakeClient({
+      estimates: [{ id: "e1", title: "Deck A", status: "approved", total: 9000 }, { id: "e2", title: "Deck B", status: "rejected", total: 15000 }],
+      estimate_line_items: [{ estimate_id: "e1", description: "Composite decking", unit_price: 11 }, { estimate_id: "e2", description: "Composite decking boards", unit_price: 15 }],
+    });
+    const out = await runReadTool(client, "org-A", "compare_past_bids", { query: "deck", line_descriptions: ["composite decking"] }) as { won: number; average_won_total: number; line_prices: Array<{ low: number; high: number; average: number }> };
+    expect(out).toMatchObject({ won: 1, average_won_total: 9000 });
+    expect(out.line_prices[0]).toMatchObject({ low: 11, high: 15, average: 13 });
   });
 });
 

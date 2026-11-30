@@ -9,6 +9,9 @@ const CHAT_PRICING: Record<string, { in: number; out: number }> = {
   "google/gemini-3-flash-preview": { in: 0.30, out: 2.50 },
   "gpt-4o-mini": { in: 0.15, out: 0.60 },
   "openai/gpt-4o-mini": { in: 0.15, out: 0.60 },
+  // Vercel AI Gateway list prices, checked Nov 30 2026.
+  "anthropic/claude-haiku-5.5": { in: 0.10, out: 0.50 },
+  "anthropic/claude-sonnet-5.5": { in: 2.00, out: 10.00 },
 };
 
 // Audio pricing — $/1M audio-input-tokens or per-char output for TTS.
@@ -24,7 +27,7 @@ export function estimateChatCostUsd(
   completionTokens: number,
 ): number {
   const key = model.replace(/^openai\//, "openai/").toLowerCase();
-  const p = CHAT_PRICING[model] ?? CHAT_PRICING[key] ?? { in: 0.30, out: 1.00 };
+  const p = CHAT_PRICING[model] ?? CHAT_PRICING[key] ?? { in: 2.00, out: 10.00 };
   return (promptTokens / 1_000_000) * p.in + (completionTokens / 1_000_000) * p.out;
 }
 

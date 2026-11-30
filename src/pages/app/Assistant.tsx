@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Bot, Check, Download, FileText, ImagePlus, Loader2, Mic, Search, Send, Sparkles, Square, Volume2, VolumeX, X } from "lucide-react";
+import { AudioLines, Bot, Check, Download, FileText, ImagePlus, Loader2, Mic, Search, Send, Sparkles, Square, Volume2, VolumeX, X } from "lucide-react";
 import { generateDocumentPdf, type DocArgs } from "@/lib/generateDocumentPdf";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { useVoiceRecorder, useVoiceSpeaker } from "@/hooks/useVoice";
 import { toast } from "sonner";
 
 
-type ToolCall = { id: string; name: string; args: any; needsApproval: boolean };
+type ToolCall = { id: string; name: string; args: any; needsApproval: boolean; voiceConfirmable?: boolean };
 type ProposalStatus = "pending" | "approved" | "rejected" | "executing" | "error";
 type Proposal = ToolCall & { status: ProposalStatus; error?: string; result?: string; organizationId: string; userId: string };
 type AgentStep = { name: string; summary: string };
@@ -24,7 +24,13 @@ type RecordSource = { label: string; path: string; available: boolean; shown: nu
 
 type Msg =
   | { role: "user"; content: string; images?: string[]; hidden?: boolean }
-  | { role: "assistant"; content: string; proposals?: Proposal[]; documents?: DocAttachment[]; sources?: RecordSource[]; steps?: AgentStep[] };
+  | { role: "assistant"; content: string; proposals?: Proposal[]; documents?: DocAttachment[]; sources?: RecordSource[]; steps?: AgentStep[]; upgrade?: boolean };
+
+type SendOpts = { hidden?: boolean; voice?: boolean; mode?: "ask" | "estimate" };
+
+// A spoken yes or no to the approval card read back in talk mode.
+const SPOKEN_YES = /^(yes|yeah|yep|yup|sure|ok(ay)?|save it|do it|go ahead|sounds good|correct)\b/i;
+const SPOKEN_NO = /^(no|nope|nah|cancel|don'?t|stop|never ?mind|wait)\b/i;
 
 // After the user finishes approving/rejecting an agent's proposals, the results are sent back
 // (as a hidden message) so the agent can carry on with any remaining steps of the request.
@@ -81,10 +87,13 @@ function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { speak, stop: stopSpeak, speakingId, loadingId: speakLoadingId } = useVoiceSpeaker();
-  const { recording, transcribing, start: startRec, stop: stopRec } = useVoiceRecorder((text) => {
-    setInput((cur) => (cur ? `${cur} ${text}` : text));
-    setTimeout(() => inputRef.current?.focus(), 0);
-  });
+  // Talk mode: tap once, speak, and it sends itself when you stop talking. Answers are read aloud.
+  const [talkMode, setTalkMode] = useState(false);
+  const talkRef = useRef(false);
+  const voiceConfirm = useRef<{ msgIdx: number; ids: string[] } | null>(null);
+  const onVoiceText = useRef<(text: string) => void>(() => {});
+  const handleVoiceText = useCallback((text: string) => onVoiceText.current(text), []);
+  const { recording, transcribing, start: startRec, stop: stopRec } = useVoiceRecorder(handleVoiceText);
 
 
   useEffect(() => {
@@ -121,8 +130,9 @@ function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
     }
   };
 
-  const send = async (text?: string, opts: { hidden?: boolean } = {}) => {
+  const send = async (text?: string, opts: SendOpts = {}) => {
     const hidden = !!opts.hidden;
+    const voice = !!opts.voice;
     const content = (text ?? input).trim();
     const images = hidden ? [] : pendingImages;
     if ((!content && images.length === 0) || sending.current) return;
@@ -158,6 +168,9 @@ function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
           messages: apiMessages,
           organizationId: activeOrg?.organization_id,
           environment: getPaddleEnvironment(),
+          mode: opts.mode ?? "ask",
+          voice,
+          tzOffsetMinutes: new Date().getTimezoneOffset(),
         },
       });
       if (!alive.current) return;
@@ -223,23 +236,28 @@ function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
           ? `I drafted ${proposals.length} action${proposals.length > 1 ? "s" : ""} for your approval below.`
           : "Done.");
       const steps = Array.isArray(data.steps) ? (data.steps as AgentStep[]) : undefined;
+      const replyIdx = next.length;
       setMessages((m) => [...m, { role: "assistant", content: assistantText, proposals, documents, sources: data.sources, steps }]);
       setTimeout(() => inputRef.current?.focus(), 50);
+      if (voice) {
+        // Read the answer aloud only when the question was spoken.
+        const confirmable = proposals.filter((p) => p.voiceConfirmable);
+        voiceConfirm.current = confirmable.length && confirmable.length === proposals.length
+          ? { msgIdx: replyIdx, ids: confirmable.map((p) => p.id) }
+          : null;
+        speak(`m${replyIdx}`, assistantText);
+      }
     } catch (e: any) {
       if (!alive.current) return;
-      const message = e?.code === "subscription_required"
-        ? "Your company needs an active Plus or Premium plan to use the assistant."
+      const capped = e?.code === "ai_cap_reached";
+      const needsPlan = e?.code === "subscription_required";
+      const message = needsPlan
+        ? "Start your free trial or pick a plan to use the assistant."
         : e?.message ?? "Assistant failed";
-      toast.error(message);
-      setMessages((m) => [
-        ...m,
-        {
-          role: "assistant",
-          content: e?.code === "subscription_required"
-            ? "Your company needs an active Plus or Premium plan to use the assistant. Open Billing to review your plan."
-            : `I couldn’t complete that request: ${message}. No proposed changes were applied.`,
-        },
-      ]);
+      if (!capped) toast.error(message);
+      const reply = capped || needsPlan ? message : `I couldn’t complete that request: ${message} No proposed changes were applied.`;
+      setMessages((m) => [...m, { role: "assistant", content: reply, upgrade: capped || needsPlan }]);
+      if (voice) speak(`m${next.length}`, capped || needsPlan ? message : "Sorry, I couldn't do that just now. Try again in a minute.");
     } finally {
       sending.current = false;
       if (alive.current) setLoading(false);
@@ -478,8 +496,84 @@ function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
     }
   };
 
+  // Where a finished recording goes: a spoken yes/no answers the read-back; in talk mode
+  // anything else is sent straight away; otherwise it lands in the text box to edit.
+  onVoiceText.current = (text: string) => {
+    const pending = voiceConfirm.current;
+    if (pending) {
+      const msg = messages[pending.msgIdx];
+      const open = msg?.role === "assistant" ? (msg.proposals ?? []).filter((p) => pending.ids.includes(p.id) && p.status === "pending") : [];
+      if (open.length && SPOKEN_YES.test(text.trim())) {
+        voiceConfirm.current = null;
+        open.forEach((p) => executeProposal(pending.msgIdx, p));
+        return;
+      }
+      if (open.length && SPOKEN_NO.test(text.trim())) {
+        voiceConfirm.current = null;
+        open.forEach((p) => rejectProposal(pending.msgIdx, p));
+        speak(`m${pending.msgIdx}-no`, "Okay, I didn't save it.");
+        return;
+      }
+      voiceConfirm.current = null;
+    }
+    if (talkRef.current) { send(text, { voice: true }); return; }
+    setInput((cur) => (cur ? `${cur} ${text}` : text));
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const startTalking = useCallback(() => {
+    talkRef.current = true;
+    setTalkMode(true);
+    stopSpeak();
+    startRec({ autoStop: true });
+  }, [startRec, stopSpeak]);
+  const endTalkMode = () => { talkRef.current = false; setTalkMode(false); voiceConfirm.current = null; stopRec(); stopSpeak(); };
+
+  // In talk mode, listen again after each spoken answer finishes, so it feels like a conversation.
+  const wasSpeaking = useRef(false);
+  useEffect(() => {
+    const speakingNow = !!speakingId || !!speakLoadingId;
+    if (wasSpeaking.current && !speakingNow && talkRef.current && !loading && !recording && !transcribing) startRec({ autoStop: true });
+    wasSpeaking.current = speakingNow;
+  }, [speakingId, speakLoadingId, loading, recording, transcribing, startRec]);
+
+  // Deep links: ?talk=1 (Siri shortcut, home screen) starts talk mode with a rundown;
+  // ?mode=estimate&prompt=... comes from "Build with AI" on Estimates.
+  const launched = useRef(false);
+  useEffect(() => {
+    if (launched.current || !activeOrg?.organization_id || !user) return;
+    // Read the address directly so the assistant also works embedded outside the router.
+    const searchParams = new URLSearchParams(window.location.search);
+    const talk = searchParams.get("talk") === "1";
+    const estimate = searchParams.get("mode") === "estimate";
+    if (!talk && !estimate) return;
+    launched.current = true;
+    const prompt = (searchParams.get("prompt") ?? "").slice(0, 2000);
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    if (talk) {
+      talkRef.current = true;
+      setTalkMode(true);
+      send("What needs me right now?", { voice: true, hidden: true });
+    } else {
+      send(prompt || "Help me build an estimate. Ask me what you need: customer, address, scope and measurements.", { mode: "estimate" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeOrg?.organization_id, user]);
+
   return (
     <div className={compact ? "flex h-full min-h-0 flex-col" : "flex flex-col h-[calc(100vh-8rem)]"}>
+      {talkMode && (
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3" role="status">
+          <div className="flex items-center gap-2 text-sm">
+            <AudioLines className="h-5 w-5 text-primary" />
+            <span>{recording ? "Listening… just talk." : transcribing ? "Got it…" : loading ? "Working on it…" : speakingId ? "Speaking…" : "Talk mode is on."}</span>
+          </div>
+          <div className="flex gap-2">
+            {!recording && !loading && !transcribing && <Button size="sm" onClick={startTalking}>Talk</Button>}
+            <Button size="sm" variant="outline" onClick={endTalkMode}>End</Button>
+          </div>
+        </div>
+      )}
       {!compact && (
         <PageHeader title="Talk to FastTract" description="Your business, one conversation. Review your work and approve the next step." />
       )}
@@ -491,6 +585,9 @@ function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
               <Sparkles className="h-5 w-5" />
               <h3 className="font-semibold">What are we getting done today?</h3>
             </div>
+            <Button size="lg" className="w-full h-14 text-base gap-2" onClick={startTalking} disabled={loading || recording || transcribing}>
+              <AudioLines className="h-5 w-5" /> Talk to FastTract
+            </Button>
             <p className="text-sm text-muted-foreground">Ask about any customer, job, estimate, or invoice — the assistant looks things up itself and can handle multi-step requests. You review every change before it is applied.</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {SUGGESTIONS.map((s) => (
@@ -527,6 +624,11 @@ function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
                 {m.role === "assistant" ? (
                   <div className="prose prose-sm dark:prose-invert max-w-none">
                     <ReactMarkdown>{m.content}</ReactMarkdown>
+                    {m.upgrade && (
+                      <Button asChild size="sm" className="mt-2 not-prose">
+                        <a href="/app/billing">See plans</a>
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -665,6 +767,20 @@ function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
         >
           <ImagePlus className="h-4 w-4" />
         </Button>
+        {!talkMode && (
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="shrink-0 h-10 w-10"
+            onClick={startTalking}
+            disabled={loading || recording || transcribing}
+            title="Talk mode: speak and hear answers"
+            aria-label="Start talk mode"
+          >
+            <AudioLines className="h-4 w-4" />
+          </Button>
+        )}
         <Button
           type="button"
           size="icon"

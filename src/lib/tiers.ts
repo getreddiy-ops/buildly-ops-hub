@@ -33,8 +33,9 @@ export function tierFromPriceId(priceId: string | null | undefined): Tier | null
 }
 
 // Feature gates.
+// Every plan includes Ask AI (decided Nov 30); plans differ in monthly AI estimate limits.
 export function hasAssistant(tier: Tier | null): boolean {
-  return tier === "plus" || tier === "premium";
+  return tier !== null;
 }
 export function hasPhoneAssistant(tier: Tier | null): boolean {
   return tier === "premium";

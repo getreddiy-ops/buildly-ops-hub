@@ -2,7 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-/** Mic recording → ElevenLabs STT through the voice-transcribe edge function. */
+/** Volume level (0..1) under which the mic counts as silent in talk mode. */
+const SILENCE_LEVEL = 0.02;
+const SILENCE_AFTER_SPEECH_MS = 1400;
+const NO_SPEECH_GIVE_UP_MS = 8000;
+const MAX_TALK_MS = 45_000;
+
+/**
+ * Mic recording → ElevenLabs STT through the voice-transcribe edge function.
+ * Audio is sent once for transcription and never stored; only the text is kept.
+ * start({ autoStop: true }) stops on its own when the speaker goes quiet (talk mode).
+ */
 export function useVoiceRecorder(onTranscript: (text: string) => void) {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -10,8 +20,14 @@ export function useVoiceRecorder(onTranscript: (text: string) => void) {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+  const silenceRef = useRef<{ ctx: AudioContext; timer: number } | null>(null);
 
   const cleanupStream = useCallback(() => {
+    if (silenceRef.current) {
+      window.clearInterval(silenceRef.current.timer);
+      silenceRef.current.ctx.close().catch(() => {});
+      silenceRef.current = null;
+    }
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
   }, []);
@@ -38,7 +54,7 @@ export function useVoiceRecorder(onTranscript: (text: string) => void) {
     if (recorder && recorder.state !== "inactive") recorder.stop();
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (opts: { autoStop?: boolean } = {}) => {
     if (recording || transcribing) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       toast.error("Voice recording is not available on this device. You can keep typing.");
@@ -124,6 +140,35 @@ export function useVoiceRecorder(onTranscript: (text: string) => void) {
       // Timeslices make Safari/WKWebView return chunks more reliably for short recordings.
       rec.start(250);
       setRecording(true);
+
+      if (opts.autoStop) {
+        try {
+          const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          const ctx = new Ctx();
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 1024;
+          ctx.createMediaStreamSource(stream).connect(analyser);
+          const buf = new Float32Array(analyser.fftSize);
+          const startedAt = Date.now();
+          let heard = false;
+          let quietSince = Date.now();
+          const timer = window.setInterval(() => {
+            analyser.getFloatTimeDomainData(buf);
+            let sum = 0;
+            for (const v of buf) sum += v * v;
+            const level = Math.sqrt(sum / buf.length);
+            const t = Date.now();
+            if (level > SILENCE_LEVEL) { heard = true; quietSince = t; }
+            const done = (heard && t - quietSince > SILENCE_AFTER_SPEECH_MS)
+              || (!heard && t - startedAt > NO_SPEECH_GIVE_UP_MS)
+              || t - startedAt > MAX_TALK_MS;
+            if (done && rec.state !== "inactive") rec.stop();
+          }, 100);
+          silenceRef.current = { ctx, timer };
+        } catch {
+          // No Web Audio: the person taps Stop instead.
+        }
+      }
     } catch (error: any) {
       cleanupStream();
       recorderRef.current = null;

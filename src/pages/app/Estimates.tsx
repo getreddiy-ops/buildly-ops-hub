@@ -23,7 +23,7 @@ import {
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { FileText, MoreHorizontal, Plus, Send } from "lucide-react";
+import { FileText, MoreHorizontal, Plus, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { AiFormHelper } from "@/components/AiFormHelper";
 import { SendDocumentDialog } from "@/components/SendDocumentDialog";
@@ -223,6 +223,11 @@ export default function Estimates() {
         actions={
           <div className="flex flex-wrap gap-2">
           {activeOrg && <PhotoEstimateDialog organizationId={activeOrg.organization_id} onDraftReady={applyPhotoDraft} />}
+          {(activeOrg?.role === "owner" || activeOrg?.role === "admin") && (
+            <Button variant="outline" onClick={() => nav("/app/assistant?mode=estimate")}>
+              <Sparkles className="h-4 w-4" /> Build with AI
+            </Button>
+          )}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={openNew}><Plus className="h-4 w-4" /> New estimate</Button>
