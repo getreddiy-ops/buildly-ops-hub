@@ -55,7 +55,7 @@ const faqItems = [
   { q: "What is FastTract?", a: "FastTract is a Contractor OS that connects leads, customers, estimates, jobs, schedules, crews, invoices, and job costs in one workspace." },
   { q: "Do I need an AI provider?", a: "No. FastTract's core contractor workflows work without AI. Bring-your-own AI connections are planned for a later release and are not available yet." },
   { q: "Who is FastTract for?", a: "FastTract is built for contractors who need the office and field team working from the same customer, estimate, job, and time records." },
-  { q: "What does the trial include?", a: "The 7-day trial includes the FastTract core plan. A card is required, but you are not charged until the trial ends. Cancel anytime." },
+  { q: "What does the trial include?", a: "The 7-day trial includes the FastTract core plan and 5 AI estimates. No card is needed, so nothing is charged unless you pick a plan." },
 ];
 
 const softwareSchema = {
@@ -71,7 +71,7 @@ const softwareSchema = {
 };
 
 function TrialNote() {
-  return <p className="mt-3 text-xs text-muted-foreground">7-day trial · Card required · No charge until the trial ends · Cancel anytime</p>;
+  return <p className="mt-3 text-xs text-muted-foreground">7-day free trial · No card needed · Cancel anytime</p>;
 }
 
 function ProductTour() {
