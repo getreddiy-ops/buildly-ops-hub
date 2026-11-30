@@ -59,6 +59,8 @@ export default function Estimates() {
   const { activeOrg, user } = useAuth();
   const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  // "?start=photo" or "?start=new" comes from the first-estimate buttons on Home.
+  const [startMode] = useState(() => searchParams.get("start"));
   const [rows, setRows] = useState<(Estimate & { customers?: { name: string } | null })[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,6 +148,14 @@ export default function Estimates() {
   };
 
   useEffect(() => {
+    if (!startMode) return;
+    if (startMode === "new") openNew();
+    searchParams.delete("start");
+    setSearchParams(searchParams, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     const editId = searchParams.get("edit");
     if (!editId || !rows.length) return;
     const target = rows.find((r) => r.id === editId);
@@ -222,7 +232,7 @@ export default function Estimates() {
         description="Drafts, sent, approved, rejected."
         actions={
           <div className="flex flex-wrap gap-2">
-          {activeOrg && <PhotoEstimateDialog organizationId={activeOrg.organization_id} onDraftReady={applyPhotoDraft} />}
+          {activeOrg && <PhotoEstimateDialog organizationId={activeOrg.organization_id} onDraftReady={applyPhotoDraft} defaultOpen={startMode === "photo"} />}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={openNew}><Plus className="h-4 w-4" /> New estimate</Button>

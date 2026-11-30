@@ -24,8 +24,17 @@ import { useVoiceRecorder, useVoiceSpeaker } from "@/hooks/useVoice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
+import { parseSetupNumber } from "@/lib/onboarding-checklist";
 
 type AnswerMap = Record<string, string>;
+
+const ESTIMATING_DEFAULTS_LABOR = 100;
+const ESTIMATING_DEFAULTS_MARKUP = 20;
+const ESTIMATING_DEFAULTS = {
+  material_overage_pct: 10,
+  material_markup_pct: ESTIMATING_DEFAULTS_MARKUP,
+  default_labor_rate: ESTIMATING_DEFAULTS_LABOR,
+};
 type AssistantState = "idle" | "listening" | "thinking" | "speaking" | "muted";
 type BrandScan = {
   companyName: string;
@@ -55,16 +64,30 @@ const QUESTIONS: Question[] = [
     prompt: ({ businessName }) => `Where does ${businessName || "your business"} take jobs?`,
     placeholder: "For example, Portland metro and the Gorge",
   },
+  {
+    id: "jobTypes",
+    prompt: ({ businessName }) => `What jobs does ${businessName || "your business"} bid most?`,
+    placeholder: "For example, patios, driveways, foundations",
+    optional: true,
+  },
+  {
+    id: "laborRate",
+    prompt: () => "What do you charge per hour for labor?",
+    placeholder: `Skip to use $${ESTIMATING_DEFAULTS_LABOR} an hour`,
+    optional: true,
+  },
+  {
+    id: "markup",
+    prompt: () => "What markup do you add on top of your costs?",
+    placeholder: `Skip to use ${ESTIMATING_DEFAULTS_MARKUP}%`,
+    optional: true,
+  },
   { id: "phone", prompt: () => "What is the best business phone number?", placeholder: "(555) 555-0123" },
   { id: "website", prompt: () => "What is your website address?", placeholder: "yourcompany.com", optional: true },
   { id: "userName", prompt: () => "Last question — what should I call you?", placeholder: "Your preferred name" },
 ];
 
-const ESTIMATING_DEFAULTS = {
-  material_overage_pct: 10,
-  material_markup_pct: 20,
-  default_labor_rate: 100,
-};
+
 
 const emptyBrand: BrandScan = {
   companyName: "",
@@ -163,12 +186,18 @@ export default function Onboarding() {
     if (!saved) return;
     try {
       const draft = JSON.parse(saved);
-      if (draft.version !== 5) {
+      if (draft.version !== 5 && draft.version !== 6) {
         localStorage.removeItem(draftKey);
         return;
       }
-      setAnswers(draft.answers || {});
-      setStep(Math.min(draft.step || 0, QUESTIONS.length - 1));
+      const savedAnswers: AnswerMap = draft.answers || {};
+      setAnswers(savedAnswers);
+      // Version 5 drafts were saved before the trade and pricing questions
+      // existed, so their step number points at the wrong question. Resume at
+      // the first question that has no answer yet instead.
+      const firstOpen = QUESTIONS.findIndex((question) => savedAnswers[question.id] === undefined);
+      const resumeStep = draft.version === 6 ? draft.step || 0 : firstOpen === -1 ? QUESTIONS.length - 1 : firstOpen;
+      setStep(Math.min(resumeStep, QUESTIONS.length - 1));
       setStarted(Boolean(draft.started));
       setConsentMemory(Boolean(draft.consentMemory));
       setBrand(draft.brand || emptyBrand);
@@ -181,7 +210,7 @@ export default function Onboarding() {
     if (!started || !consentMemory) return;
     localStorage.setItem(
       draftKey,
-      JSON.stringify({ version: 5, answers, step, started, consentMemory, brand }),
+      JSON.stringify({ version: 6, answers, step, started, consentMemory, brand }),
     );
   }, [answers, step, started, consentMemory, brand, draftKey]);
 
@@ -269,6 +298,10 @@ export default function Onboarding() {
     setSaving(true);
     speaker.stop();
 
+    const jobTypes = !answers.jobTypes || answers.jobTypes === "Skipped" ? null : answers.jobTypes;
+    const laborRate = parseSetupNumber(answers.laborRate, ESTIMATING_DEFAULTS_LABOR, 1000);
+    const markupPct = parseSetupNumber(answers.markup, ESTIMATING_DEFAULTS_MARKUP, 300);
+
     const businessProfile = {
       onboarding_version: 5,
       assistant: {
@@ -278,7 +311,7 @@ export default function Onboarding() {
         voice_provider: "elevenlabs",
         voice_optional: true,
       },
-      business: { industry: answers.industry },
+      business: { industry: answers.industry, job_types: jobTypes },
       website_review: {
         source_website: answers.website === "Skipped" ? null : (brand.website || answers.website),
         brand_crawled: Boolean(brand.website),
@@ -294,6 +327,8 @@ export default function Onboarding() {
       workspace: ["Home", "Work", "Money", "Business"],
       service_area: answers.serviceArea === "Skipped" ? null : answers.serviceArea,
       ...ESTIMATING_DEFAULTS,
+      default_labor_rate: laborRate,
+      material_markup_pct: markupPct,
     };
 
     const { error: profileError } = await supabase.from("profiles").upsert({
@@ -326,6 +361,8 @@ export default function Onboarding() {
           ...resetProfile,
           assistant: businessProfile.assistant,
           business: { ...resetProfile.business, ...businessProfile.business },
+          default_labor_rate: businessProfile.default_labor_rate,
+          material_markup_pct: businessProfile.material_markup_pct,
           website_review: businessProfile.website_review,
           service_area: businessProfile.service_area,
           setup: { ...resetProfile.setup, ...businessProfile.setup, onboarding_required: false },
@@ -376,6 +413,9 @@ export default function Onboarding() {
           content: answers.serviceArea === "Skipped" ? "Not provided" : answers.serviceArea,
         },
         { knowledge_key: "owner.preferred_name", content: answers.userName },
+        { knowledge_key: "business.job_types", content: jobTypes || "Not provided" },
+        { knowledge_key: "pricing.labor_rate_per_hour", content: String(laborRate) },
+        { knowledge_key: "pricing.markup_pct", content: String(markupPct) },
       ].map((entry) => ({
         ...entry,
         organization_id: org.id,
@@ -629,6 +669,9 @@ export default function Onboarding() {
                   ["Business", answers.businessName],
                   ["Industry", answers.industry],
                   ["Service area", answers.serviceArea],
+                  ["Jobs you bid", answers.jobTypes],
+                  ["Labor rate", `$${parseSetupNumber(answers.laborRate, ESTIMATING_DEFAULTS_LABOR, 1000)} an hour`],
+                  ["Markup", `${parseSetupNumber(answers.markup, ESTIMATING_DEFAULTS_MARKUP, 300)}%`],
                   ["Phone", answers.phone],
                   ["Website", answers.website],
                   ["Your name", answers.userName],
@@ -717,7 +760,7 @@ export default function Onboarding() {
                   <Input
                     autoFocus
                     type={current.id === "phone" ? "tel" : "text"}
-                    inputMode={current.id === "website" ? "url" : undefined}
+                    inputMode={current.id === "website" ? "url" : current.id === "laborRate" || current.id === "markup" ? "decimal" : undefined}
                     autoComplete={
                       current.id === "phone"
                         ? "tel"
