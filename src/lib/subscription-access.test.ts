@@ -48,3 +48,17 @@ describe("freeTrialState", () => {
     expect(freeTrialState({ status: "active", current_period_end: null, price_id: "contractor_os_pro_monthly" }, now)).toEqual({ kind: "none" });
   });
 });
+
+describe("paidPlanEnded", () => {
+  const now = Date.UTC(2026, 11, 1);
+  it("locks only a paid plan that has ended", async () => {
+    const { paidPlanEnded } = await import("./subscription-access");
+    expect(paidPlanEnded(null, now)).toBe(false);
+    expect(paidPlanEnded({ status: "canceled", current_period_end: null, price_id: "contractor_os_pro_monthly" }, now)).toBe(true);
+    expect(paidPlanEnded({ status: "unpaid", current_period_end: null, price_id: "contractor_os_pro_monthly" }, now)).toBe(true);
+    expect(paidPlanEnded({ status: "active", current_period_end: null, price_id: "contractor_os_pro_monthly" }, now)).toBe(false);
+    expect(paidPlanEnded({ status: "past_due", current_period_end: null, price_id: "contractor_os_pro_monthly" }, now)).toBe(false);
+    expect(paidPlanEnded({ status: "incomplete", current_period_end: null, price_id: "contractor_os_pro_monthly" }, now)).toBe(false);
+    expect(paidPlanEnded({ status: "canceled", current_period_end: null, price_id: "fasttract_trial" }, now)).toBe(false);
+  });
+});

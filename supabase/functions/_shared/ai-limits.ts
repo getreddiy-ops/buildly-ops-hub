@@ -31,11 +31,15 @@ export type Allowance =
   | { ok: true; plan: PlanKey; remaining: { estimates: number | null; questions: number | null } }
   | { ok: false; plan: PlanKey; code: "ai_cap_reached"; reason: "estimates" | "questions" | "cost"; message: string };
 
-/** Plan for a subscription row; trialing subscriptions use the trial limits. */
+/**
+ * Plan for a subscription row. The no-card free trial uses the trial limits;
+ * a paid plan that is still inside its free days (Stripe "trialing") uses that
+ * plan's limits.
+ */
 export function planFor(sub: { price_id?: string | null; status?: string | null } | null): PlanKey | null {
   if (!sub) return null;
-  if (sub.status === "trialing") return "trial";
-  if (!["active", "past_due"].includes(String(sub.status))) return null;
+  if (sub.status === "trialing" && (sub.price_id === "fasttract_trial" || !PRICE_TO_PLAN[String(sub.price_id)])) return "trial";
+  if (!["active", "trialing", "past_due"].includes(String(sub.status))) return null;
   return PRICE_TO_PLAN[String(sub.price_id)] ?? null;
 }
 
