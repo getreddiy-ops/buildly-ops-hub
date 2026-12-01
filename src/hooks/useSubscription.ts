@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { getPaddleEnvironment } from "@/lib/paddle";
 import { tierFromPriceId, hasAssistant, hasPhoneAssistant } from "@/lib/tiers";
-import { hasSubscriptionAccess } from "@/lib/subscription-access";
+import { freeTrialState, hasSubscriptionAccess, paidPlanEnded } from "@/lib/subscription-access";
 
 export type SubscriptionRow = {
   id: string;
@@ -76,6 +76,8 @@ export function useSubscription() {
   const tier = isActive ? tierFromPriceId(subscription?.price_id) : null;
   const canUseAssistant = hasAssistant(tier);
   const canUsePhoneAssistant = hasPhoneAssistant(tier);
+  const trial = freeTrialState(subscription);
+  const planEnded = paidPlanEnded(subscription);
 
   return {
     subscription,
@@ -85,6 +87,9 @@ export function useSubscription() {
     tier,
     canUseAssistant,
     canUsePhoneAssistant,
+    trial,
+    isFreeTrial: trial.kind === "active",
+    planEnded,
     loading,
     refetch: fetchSub,
   };

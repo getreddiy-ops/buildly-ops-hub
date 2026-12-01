@@ -20,6 +20,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { pendingOnboarding } from "@/lib/onboarding-reset";
+import { getPaddleEnvironment } from "@/lib/paddle";
 import { useVoiceRecorder, useVoiceSpeaker } from "@/hooks/useVoice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -359,6 +360,16 @@ export default function Onboarding() {
         description: memberError.message,
         variant: "destructive",
       });
+    }
+
+    // New companies start the 7-day free trial (no card). If it fails, setup still
+    // finishes and the owner can start it from Billing.
+    if (!resetMembership) {
+      const { error: trialError } = await supabase.rpc("start_free_trial", {
+        p_organization_id: org.id,
+        p_environment: getPaddleEnvironment(),
+      });
+      if (trialError) console.warn("Free trial was not started", trialError);
     }
 
     let assistantMemoryWarning: string | null = null;

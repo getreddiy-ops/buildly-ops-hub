@@ -4,7 +4,9 @@ import { MemoryRouter } from "react-router-dom";
 import Billing from "./PlanBilling";
 const { native } = vi.hoisted(() => ({ native: vi.fn() }));
 vi.mock("@/lib/native", () => ({ isNativeApp: native }));
-vi.mock("@/hooks/useSubscription", () => ({ useSubscription: () => ({ isActive: true, loading: false, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useSubscription", () => ({ useSubscription: () => ({ subscription: { status: "active" }, isActive: true, isFreeTrial: false, isOwner: true, trial: { kind: "none" }, loading: false, refetch: vi.fn() }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ activeOrg: { organization_id: "org-1", role: "owner" } }) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: vi.fn() } }));
 describe("native subscription screen", () => {
   it("shows existing access without a purchase link", () => {
     native.mockReturnValue(true);
