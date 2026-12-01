@@ -153,7 +153,7 @@ export default function Signup() {
               <p className="mt-1 text-sm text-muted-foreground">
                 {inviteToken
                   ? "Create your account to join the FastTract team that invited you."
-                  : isNativeApp() ? "Create your account to join your company's FastTract workspace." : "Create your account and set up your company. If you already purchased FastTract, use the email from your original checkout."}
+                  : isNativeApp() ? "Create your account to join your company's FastTract workspace." : "Create your account and set up your company. Your 7-day free trial starts when setup is done."}
               </p>
               <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                 <div><Label htmlFor="name">Full name</Label>
@@ -168,7 +168,7 @@ export default function Signup() {
               </form>
               {!inviteToken && !isNativeApp() && (
                 <p className="mt-3 text-center text-xs text-muted-foreground">
-                  You will review pricing before entering payment details.
+                  No card needed for the free trial.
                 </p>
               )}
               <p className="mt-6 text-center text-sm text-muted-foreground">
