@@ -42,3 +42,19 @@ export function freeTrialState(
   }
   return { kind: "ended", endedAt: subscription.current_period_end };
 }
+
+const ENDED_STATUSES = new Set(["canceled", "unpaid", "incomplete_expired", "paused"]);
+
+/**
+ * True when the company's latest row is a paid plan that has ended (canceled,
+ * unpaid after retries, or paused). Used to lock the app the same way an
+ * ended free trial does. A company with no row is never locked.
+ */
+export function paidPlanEnded(
+  subscription: (SubscriptionAccessRow & { price_id?: string | null }) | null | undefined,
+  now = Date.now(),
+): boolean {
+  if (!subscription || subscription.price_id === "fasttract_trial") return false;
+  if (hasSubscriptionAccess(subscription, now)) return false;
+  return ENDED_STATUSES.has(subscription.status);
+}

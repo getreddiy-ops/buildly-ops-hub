@@ -33,16 +33,16 @@ export function isOpenAfterTrial(pathname: string) {
   return pathname.startsWith("/app/billing") || pathname.startsWith("/app/settings");
 }
 
-/** Shown in place of a page once the free trial has ended and no plan was picked. */
+/** Shown in place of a page once the free trial or a paid plan has ended. */
 export function TrialEndedNotice() {
-  const { isOwner } = useSubscription();
+  const { isOwner, planEnded } = useSubscription();
   return (
     <div className="p-6">
       <Card className="mx-auto max-w-xl p-10 text-center">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
           <Lock className="h-6 w-6 text-primary" />
         </div>
-        <h2 className="text-2xl font-semibold">Your free trial has ended</h2>
+        <h2 className="text-2xl font-semibold">{planEnded ? "Your FastTract plan has ended" : "Your free trial has ended"}</h2>
         <p className="mt-2 text-muted-foreground">
           Everything you added is saved. {isOwner
             ? "Pick a plan to pick up right where you left off."
@@ -53,9 +53,11 @@ export function TrialEndedNotice() {
             <Link to="/app/billing">Pick a plan</Link>
           </Button>
         )}
-        <p className="mt-4 text-xs text-muted-foreground">
-          The trial lasted {FREE_TRIAL.days} days and included {FREE_TRIAL.aiEstimates} AI estimates.
-        </p>
+        {!planEnded && (
+          <p className="mt-4 text-xs text-muted-foreground">
+            The trial lasted {FREE_TRIAL.days} days and included {FREE_TRIAL.aiEstimates} AI estimates.
+          </p>
+        )}
       </Card>
     </div>
   );

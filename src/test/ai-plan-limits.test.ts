@@ -6,7 +6,8 @@ describe("AI plan limits", () => {
   it("maps subscriptions to plans, with trialing on trial limits", () => {
     expect(planFor({ price_id: "contractor_os_pro_monthly", status: "active" })).toBe("base");
     expect(planFor({ price_id: "contractor_os_plus_monthly", status: "past_due" })).toBe("plus");
-    expect(planFor({ price_id: "contractor_os_premium_monthly", status: "trialing" })).toBe("trial");
+    expect(planFor({ price_id: "fasttract_trial", status: "trialing" })).toBe("trial");
+    expect(planFor({ price_id: "contractor_os_premium_monthly", status: "trialing" })).toBe("premium");
     expect(planFor({ price_id: "contractor_os_pro_monthly", status: "canceled" })).toBeNull();
     expect(planFor(null)).toBeNull();
   });
