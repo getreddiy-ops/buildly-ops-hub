@@ -7,9 +7,12 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")!;
-const USE_OPENAI = !!OPENAI_API_KEY;
+import { ESTIMATE_MODEL, GatewayError, callGateway, gatewayBody, opaqueId } from "../_shared/ai-gateway.ts";
+import { checkAllowance, planFor, tallyUsage, windowStart } from "../_shared/ai-limits.ts";
+
+const AI_GATEWAY_API_KEY = Deno.env.get("AI_GATEWAY_API_KEY");
+// Photo drafts count toward the same AI estimate allowance as Ask AI estimates.
+const AI_FUNCTIONS = ["ai-assistant", "estimate-from-photos"];
 
 const MAX_IMAGES = 6;
 
@@ -164,20 +167,37 @@ Deno.serve(async (req) => {
     const isPlatformAdmin = !!platformRole;
     if (!membership && !isPlatformAdmin) return json(403, { error: "Forbidden" });
 
+    // Every paid plan and the free trial include photo estimates; each draft counts
+    // as one AI estimate toward the plan's allowance.
     const { data: subRow } = await admin
       .from("subscriptions")
-      .select("price_id,status,current_period_end")
+      .select("price_id,status,current_period_start,current_period_end,created_at")
       .eq("organization_id", organizationId)
       .eq("environment", environment)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    const ASSISTANT_PRICE_IDS = new Set(["contractor_os_plus_monthly", "contractor_os_premium_monthly"]);
     const periodEnd = subRow?.current_period_end ? new Date(subRow.current_period_end).getTime() : null;
-    const activeStatus =
-      subRow && ["active", "trialing", "past_due"].includes(subRow.status) && (!periodEnd || periodEnd > Date.now());
-    if (!isPlatformAdmin && (!subRow || !activeStatus || !ASSISTANT_PRICE_IDS.has(subRow.price_id))) {
-      return json(402, { error: "Plus or Premium subscription required", code: "subscription_required" });
+    const plan = periodEnd && periodEnd < Date.now() ? null : planFor(subRow);
+    if (!isPlatformAdmin && !plan) {
+      return json(402, { error: "Start your free trial or pick a plan to use photo estimates.", code: "subscription_required" });
+    }
+    if (plan && !isPlatformAdmin) {
+      const since = windowStart(plan, new Date(), subRow?.current_period_start ?? subRow?.created_at);
+      const { data: usageRows } = await admin
+        .from("ai_usage")
+        .select("estimated_cost_usd,status,metadata")
+        .eq("organization_id", organizationId)
+        .in("function_name", AI_FUNCTIONS)
+        .gte("created_at", since)
+        .limit(10000);
+      const allowance = checkAllowance(plan, "estimate", tallyUsage(usageRows ?? []));
+      if (!allowance.ok) {
+        return json(429, { error: allowance.message, code: allowance.code, reason: allowance.reason, plan: allowance.plan, upgrade: allowance.plan !== "premium" });
+      }
+    }
+    if (!AI_GATEWAY_API_KEY) {
+      return json(503, { error: "Photo estimates aren't switched on yet. Contact FastTract support.", code: "ai_not_configured" });
     }
     // --- End gate ---
 
@@ -211,39 +231,32 @@ Deno.serve(async (req) => {
       ...images.map((url): ContentPart => ({ type: "image_url", image_url: { url } })),
     ];
 
-    const model = USE_OPENAI ? "gpt-4o-mini" : "google/gemini-2.5-flash";
-    const payload = {
-      model,
+    const body = gatewayBody({
+      model: ESTIMATE_MODEL,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: userContent },
       ],
-      tools,
-      tool_choice: { type: "function", function: { name: "propose_estimate_from_photos" } },
-    };
-
-    const url = USE_OPENAI
-      ? "https://api.openai.com/v1/chat/completions"
-      : "https://ai.gateway.lovable.dev/v1/chat/completions";
-    const authHeaders: Record<string, string> = USE_OPENAI
-      ? { Authorization: `Bearer ${OPENAI_API_KEY}` }
-      : { "Lovable-API-Key": LOVABLE_API_KEY, "X-Lovable-AIG-SDK": "vercel-ai-sdk" };
-
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...authHeaders },
-      body: JSON.stringify(payload),
+      allowTools: true,
+      orgTag: `org:${organizationId}`,
+      safetyIdentifier: await opaqueId(userData.user.id),
     });
+    body.tools = tools;
+    body.tool_choice = { type: "function", function: { name: "propose_estimate_from_photos" } };
 
-    if (!res.ok) {
-      const text = await res.text();
-      const status = res.status === 429 || res.status === 402 ? res.status : 500;
-      return json(status, { error: `AI provider error: ${text}` });
+    let result: Awaited<ReturnType<typeof callGateway>>;
+    try {
+      result = await callGateway(AI_GATEWAY_API_KEY, body, 90_000);
+    } catch (err) {
+      const code = err instanceof GatewayError ? err.code : "provider_failed";
+      const status = err instanceof GatewayError ? err.status : 502;
+      const { logAiUsage } = await import("../_shared/ai-usage.ts");
+      await logAiUsage(admin, { organizationId, userId: userData.user.id, functionName: "estimate-from-photos", model: ESTIMATE_MODEL, status: "error", metadata: { kind: "estimate", error: code } });
+      return json(status, { error: "The AI couldn't read these photos right now. Try again in a minute.", code });
     }
-
-    const data = await res.json();
-    const choice = data.choices?.[0]?.message ?? {};
-    const call = (choice.tool_calls ?? [])[0];
+    const model = result.model;
+    const data = { usage: result.usage };
+    const call = (result.message.tool_calls ?? [])[0];
     if (!call) return json(502, { error: "AI did not return a structured estimate" });
 
     let draft: unknown;
@@ -267,6 +280,7 @@ Deno.serve(async (req) => {
         completionTokens: ct,
         totalTokens: Number(usage.total_tokens ?? pt + ct),
         estimatedCostUsd: estimateChatCostUsd(model, pt, ct),
+        metadata: { kind: "estimate", photos: images.length },
       });
     } catch (_) { /* never break the response on logging */ }
 

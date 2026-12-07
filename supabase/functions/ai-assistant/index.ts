@@ -410,7 +410,7 @@ Deno.serve(async (req) => {
         .from("ai_usage")
         .select("estimated_cost_usd,status,metadata")
         .eq("organization_id", organizationId)
-        .eq("function_name", "ai-assistant")
+        .in("function_name", ["ai-assistant", "estimate-from-photos"])
         .gte("created_at", since)
         .limit(10000);
       allowance = checkAllowance(plan, mode, tallyUsage(usageRows ?? []));

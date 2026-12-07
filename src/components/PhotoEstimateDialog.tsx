@@ -109,14 +109,17 @@ export function PhotoEstimateDialog({ organizationId, onDraftReady, defaultOpen 
           notes: notes || undefined,
         },
       });
-      if (error) throw error;
+      if (error) {
+        // Non-2xx answers carry a plain message in the body (plan needed, allowance used up).
+        let body: { error?: string; code?: string } | null = null;
+        try { body = await (error as { context?: Response }).context?.json(); } catch { body = null; }
+        if (body?.code === "subscription_required") throw new Error("Start your free trial or pick a plan to use photo estimates.");
+        throw new Error(body?.error || "Could not analyze those photos");
+      }
       if (data?.error) throw new Error(data.error);
       setDraft(data.draft as Draft);
     } catch (error) {
-      const message = (error as Error).message || "Could not analyze those photos";
-      toast.error(message.includes("subscription_required") || message.includes("Subscription")
-        ? "AI photo estimates need a Plus or Premium plan"
-        : message);
+      toast.error((error as Error).message || "Could not analyze those photos");
     }
     setAnalyzing(false);
   };

@@ -127,8 +127,12 @@ export function subscriptionRowFromStripe(
   return {
     user_id: userId,
     organization_id: organizationId,
+    // paddle_* stay filled because the table's unique key and older code use them.
     paddle_subscription_id: sub.id,
     paddle_customer_id: customer,
+    billing_provider: "stripe",
+    stripe_subscription_id: sub.id,
+    stripe_customer_id: customer,
     product_id: plan.productId,
     price_id: plan.priceId,
     status: sub.status,
