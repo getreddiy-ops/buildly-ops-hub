@@ -35,6 +35,8 @@ type Draft = {
 type PhotoEstimateDialogProps = {
   organizationId: string;
   onDraftReady: (draft: { title: string; notes: string; items: { description: string; quantity: number; unit_price: number }[] }) => void;
+  /** Open the dialog as soon as it mounts, e.g. from the first-estimate button on Home. */
+  defaultOpen?: boolean;
 };
 
 function downscaleToDataUrl(file: File): Promise<string> {
@@ -66,8 +68,8 @@ const confidenceColor: Record<Confidence, string> = {
   low: "bg-rose-500/15 text-rose-700 border-rose-500/30",
 };
 
-export function PhotoEstimateDialog({ organizationId, onDraftReady }: PhotoEstimateDialogProps) {
-  const [open, setOpen] = useState(false);
+export function PhotoEstimateDialog({ organizationId, onDraftReady, defaultOpen = false }: PhotoEstimateDialogProps) {
+  const [open, setOpen] = useState(defaultOpen);
   const [images, setImages] = useState<string[]>([]);
   const [jobTitle, setJobTitle] = useState("");
   const [notes, setNotes] = useState("");
