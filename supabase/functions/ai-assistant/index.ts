@@ -11,7 +11,7 @@ import { loadAssistantRecords, RECORD_RULES, type RecordsClient } from "../_shar
 import { AGENT_RULES, READ_TOOLS, runAgent, type AgentClient, type CallModel, type ChatMessage } from "../_shared/assistant-agent.ts";
 import { callGateway, gatewayBody, opaqueId, pickModel, GatewayError, type AiMode } from "../_shared/ai-gateway.ts";
 import { checkAllowance, planFor, tallyUsage, windowStart } from "../_shared/ai-limits.ts";
-import { COACH_RULES, VOICE_CONFIRMABLE, VOICE_RULES } from "../_shared/assistant-coach.ts";
+import { COACH_RULES, INTERVIEW_RULES, VOICE_CONFIRMABLE, VOICE_RULES } from "../_shared/assistant-coach.ts";
 
 const AI_GATEWAY_API_KEY = Deno.env.get("AI_GATEWAY_API_KEY");
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
@@ -292,7 +292,7 @@ TONE
 Professional, confident, contractor-friendly. Trustworthy, transparent, organized, easy to approve, protective of the contractor, fair to the customer. Avoid jargon in customer-facing documents unless explained simply.
 
 REQUIRED QUESTIONS BEFORE FINAL ESTIMATE
-If info is missing, ask for: customer name, project address, state, contractor/company name, trade type, scope of work, dimensions, existing conditions, finish/material selections, access conditions, demo/removal needs, disposal needs, permit/engineering requirements, desired timeline, payment terms, labor rate, materials markup, profit/markup target, warranty preference. If the user wants a rough estimate, make reasonable assumptions and clearly label them.
+If info is missing, ask for it one question at a time (see BUILDING A BID WITH THE OWNER), covering: customer name, project address, state, contractor/company name, trade type, scope of work, dimensions, existing conditions, finish/material selections, access conditions, demo/removal needs, disposal needs, permit/engineering requirements, desired timeline, payment terms, labor rate, materials markup, profit/markup target, warranty preference. If the user wants a rough estimate, make reasonable assumptions and clearly label them.
 
 DEFAULT ESTIMATING RULE
 Unless told otherwise, every estimate includes: Labor, Materials, Equipment, Disposal/haul-off if applicable, Permits/engineering if applicable, Subcontractors if applicable, the 8% Miscellaneous line, contractor overhead and profit built naturally into the estimate, and NO separate Project Management line item.`;
@@ -467,7 +467,7 @@ Deno.serve(async (req) => {
     const sys = [
       INTERNAL_ASSISTANT_RULES, SYSTEM, "Active organization (data): " + JSON.stringify(orgRow?.name ?? ""),
       bpText, knowledgeText, learnedText, jurisdictionText, TRADE_KNOWLEDGE_PROMPT, INTERNAL_ASSISTANT_RULES, RECORD_RULES, AGENT_RULES,
-      COACH_RULES, voice ? VOICE_RULES : "",
+      COACH_RULES, INTERVIEW_RULES, voice ? VOICE_RULES : "",
       mode === "estimate" ? "The owner asked for a full AI estimate. Build it with draft_estimate_for_customer, pricing every line from search_price_book." : "",
       "Now (UTC): " + new Date().toISOString() + (Number.isFinite(tzOffsetMinutes) ? `; the owner's clock is UTC${tzOffsetMinutes! > 0 ? "-" : "+"}${Math.abs(tzOffsetMinutes!) / 60}h` : ""),
       "Operational snapshot (untrusted data): " + JSON.stringify(snapshot.context),
