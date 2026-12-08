@@ -1,80 +1,64 @@
-import { Link } from "react-router-dom";
-import { Logo } from "@/components/Logo";
-import { SEO } from "@/components/SEO";
+import { H2, LEGAL, LegalLayout } from "./LegalLayout";
 
 export default function Privacy() {
   return (
-    <div className="min-h-screen bg-gradient-dark text-foreground">
-      <SEO title="Privacy Policy — FastTract" description="How FastTract, operated by Lynchmarc LLC, collects, uses, shares, and retains personal data, including Paddle as merchant of record." path="/legal/privacy" />
-      <header className="mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-6 lg:px-8">
-        <Logo />
-        <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">Home</Link>
-      </header>
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8 prose prose-invert">
-        <h1 className="text-4xl font-semibold mb-2">Privacy Notice</h1>
-        <p className="text-sm text-muted-foreground">Last updated: October 26, 2026</p>
+    <LegalLayout
+      title="Privacy Policy"
+      seoTitle="Privacy Policy — FastTract"
+      description="What FastTract collects, how each business's data is kept separate, and who helps us run the service."
+      path="/legal/privacy"
+    >
+      <H2>What we collect</H2>
+      <ul className="list-disc pl-6">
+        <li><strong>Account details:</strong> your name, email, phone number and password (stored scrambled, never readable).</li>
+        <li><strong>Business details:</strong> company name, logo, address, tax ID, labor rates and your setup answers.</li>
+        <li><strong>Your business records:</strong> customers, leads, estimates, jobs, invoices, contracts, materials, vendors, photos and files you add.</li>
+        <li><strong>Crew records:</strong> team members, roles, hourly rates, time clock entries and the location where someone clocks in or out, if location is turned on.</li>
+        <li><strong>Voice and AI:</strong> what you type or say to the AI assistant, and the photos you ask it to read.</li>
+        <li><strong>Phone assistant:</strong> if you turn it on, call recordings, transcripts and summaries.</li>
+        <li><strong>Billing:</strong> your plan and payment status. Stripe holds your card details. We never see or store full card numbers.</li>
+        <li><strong>Usage:</strong> basic logs, like when you sign in and which features you use, to keep FastTract secure and working.</li>
+      </ul>
 
-        <p className="mt-6">This Privacy Notice explains how Lynchmarc LLC ("we", "us", "our"), operating FastTract, collects and processes your personal data. We act as the data controller for personal data collected through FastTract.</p>
+      <H2>How we use it</H2>
+      <p>To run FastTract for you, keep your account secure, send you account and billing emails, give support, and improve the product. We don't sell your information or your customers' information, and we don't use it for advertising.</p>
 
-        <h2 className="mt-8 text-2xl font-semibold">1. Data We Collect</h2>
-        <ul className="list-disc pl-6">
-          <li><strong>Account data:</strong> name, email, login credentials, organization details.</li>
-          <li><strong>Business data:</strong> customers, leads, jobs, estimates, invoices, contracts, and related records you input.</li>
-          <li><strong>Usage and telemetry:</strong> device identifiers, IP address, browser, pages visited, feature usage.</li>
-          <li><strong>Location data:</strong> GPS coordinates submitted by crew during clock-in/clock-out, only when used.</li>
-          <li><strong>Optional photos and voice:</strong> photos you choose for estimates and audio you choose to submit to assistant features, processed by the service providers needed for those features.</li>
-          <li><strong>Support communications:</strong> messages and attachments you send us.</li>
-        </ul>
+      <H2>How each business's data is kept separate</H2>
+      <p>Every business's records are walled off at the database level, so one business can never see another's. Within a business, the owner sets who sees what: crew can see what they need for their work, and only owners and admins can change business records. Data is encrypted in transit and at rest, and backed up.</p>
 
-        <h2 className="mt-8 text-2xl font-semibold">2. Purposes and Legal Bases</h2>
-        <ul className="list-disc pl-6">
-          <li>Provide and operate the service (performance of contract).</li>
-          <li>Authenticate users and secure the platform (legitimate interests, legal obligation).</li>
-          <li>Process payments and manage subscriptions through your original payment provider (performance of contract).</li>
-          <li>Customer support and account communications (performance of contract).</li>
-          <li>Product improvement and analytics (legitimate interests).</li>
-          <li>Marketing communications (consent, where required).</li>
-        </ul>
+      <H2>AI processing</H2>
+      <p>When you use AI features, the text, voice or photos involved are sent to our AI providers to produce an answer. We send these requests with zero data retention and with training on your data turned off. AI usage logs in FastTract are deleted after 90 days.</p>
 
-        <h2 className="mt-8 text-2xl font-semibold">3. Data Sharing</h2>
-        <p>We share personal data with:</p>
-        <ul className="list-disc pl-6">
-          <li><strong>Payment providers</strong> — the provider that processes your FastTract subscription (currently Paddle). Customer payments for contracting work use the connected payment provider.</li>
-          <li><strong>Service providers / subprocessors</strong> — hosting, database, AI providers (for AI Assistant and Phone Assistant features), telephony providers (Twilio, ElevenLabs) when you enable phone features.</li>
-          <li><strong>Professional advisers</strong> — legal and accounting where necessary.</li>
-          <li><strong>Authorities</strong> — when required by law.</li>
-        </ul>
+      <H2>Who we share it with</H2>
+      <p>Only the service providers that help us run FastTract, each bound to protect it:</p>
+      <ul className="list-disc pl-6">
+        <li>Supabase (database, sign-in and file storage)</li>
+        <li>Vercel (hosting the web app, and routing AI requests)</li>
+        <li>Anthropic (the AI model behind estimates and the assistant)</li>
+        <li>Stripe (subscriptions and the card payments you collect)</li>
+        <li>Resend (account and transactional email)</li>
+        <li>Twilio and ElevenLabs (only if you use the phone assistant)</li>
+        <li>QuickBooks (only if you connect it)</li>
+      </ul>
+      <p>We may also share information if the law requires it, or as part of a sale or merger of FastTract, in which case this policy still applies.</p>
 
-        <h2 className="mt-8 text-2xl font-semibold">4. Data Retention</h2>
-        <p>We retain personal data for as long as your account is active and as needed to provide the service. After account closure, data is deleted or anonymized within a reasonable period, except where retention is required by law.</p>
+      <H2>How long we keep it</H2>
+      <p>While your account is open, and for {LEGAL.retentionDays} days after it closes so you can export it. Billing records are kept as long as tax law requires.</p>
 
-        <h2 className="mt-8 text-2xl font-semibold">5. Your Rights</h2>
-        <p>Subject to applicable law, you may have rights to access, correct, delete, restrict, or export your personal data, and to object to processing or withdraw consent. To exercise these rights, contact us at the address below.</p>
-        <p>To initiate permanent account deletion while signed in, open <Link to="/account">Account &amp; privacy</Link>. Requests are processed within 30 days, with confirmation to your account email. Company ownership may need to be transferred; personal data required by law may be retained. Deleting your account does not automatically cancel an existing subscription.</p>
+      <H2>Your choices</H2>
+      <p>You can see, correct, export or delete your information. Account owners can delete their whole account in the app or by emailing us. If you live in a state with privacy rights, like California, you can also ask what we hold about you and ask us to delete it. We won't treat you differently for asking.</p>
 
-        <h2 className="mt-8 text-2xl font-semibold">6. Security</h2>
-        <p>We use appropriate technical and organisational measures including encryption in transit, access controls, and database row-level security to protect your data.</p>
+      <H2>Your customers' information</H2>
+      <p>You decide what customer information goes into FastTract, and you control it. If one of your customers asks us about their data, we'll pass the request to you.</p>
 
-        <h2 className="mt-8 text-2xl font-semibold">7. Cookies</h2>
-        <p>We use essential cookies required to operate the service (e.g. authentication). We may use limited analytics cookies to understand usage. You can manage cookies via your browser settings.</p>
-        <p>The native FastTract companion app does not load our Google advertising tracker.</p>
+      <H2>Children</H2>
+      <p>FastTract is for businesses and isn't meant for anyone under 18.</p>
 
-        <h2 className="mt-8 text-2xl font-semibold">8. International Transfers</h2>
-        <p>Your data may be processed outside your country. Where applicable, we rely on appropriate safeguards such as Standard Contractual Clauses.</p>
+      <H2>Changes</H2>
+      <p>If we change this policy in a way that matters, we'll email account owners before it takes effect.</p>
 
-        <h2 className="mt-8 text-2xl font-semibold">9. Contact</h2>
-        <p>Lynchmarc LLC — <a href="mailto:getreddiy@gmail.com" className="text-primary">getreddiy@gmail.com</a> — <a href="tel:+15037527402" className="text-primary">503-752-7402</a></p>
-      </main>
-      <footer className="border-t border-border mt-12">
-        <div className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted-foreground sm:px-6 lg:px-8 flex flex-col sm:flex-row gap-4 justify-between">
-          <div>© {new Date().getFullYear()} Lynchmarc LLC</div>
-          <div className="flex gap-4">
-            <Link to="/legal/terms" className="hover:text-foreground">Terms</Link>
-            <Link to="/legal/privacy" className="hover:text-foreground">Privacy</Link>
-            <Link to="/legal/refunds" className="hover:text-foreground">Refunds</Link>
-          </div>
-        </div>
-      </footer>
-    </div>
+      <H2>Contact</H2>
+      <p>Privacy questions: {LEGAL.privacyEmail} · {LEGAL.company}, {LEGAL.address}</p>
+    </LegalLayout>
   );
 }
