@@ -6,15 +6,15 @@ import { SEO } from "@/components/SEO";
 // The open items below are waiting on the owner's answers. While any of them
 // is still a placeholder, the pages show a draft notice so nobody mistakes
 // them for final terms. Fill these in and set LEGAL_DRAFT to false to publish.
-export const LEGAL_DRAFT = true;
+export const LEGAL_DRAFT = false;
 export const LEGAL = {
   company: "Lynchmarc LLC",
   state: "Oregon",
-  county: "[County]",
-  supportEmail: "[support email]",
-  privacyEmail: "[privacy email]",
-  address: "[business mailing address]",
-  updated: "[date]",
+  county: "Multnomah County",
+  supportEmail: "getreddiy@gmail.com",
+  privacyEmail: "getreddiy@gmail.com",
+  address: "17124 SE Juliano Ct, Portland, OR 97236",
+  updated: "December 8, 2026",
   trialEstimates: "5",
   retentionDays: "90",
 };
