@@ -138,7 +138,7 @@ export default function Billing() {
                 <div>
                   <h3 className="font-semibold">Activating your subscription…</h3>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Checkout finished. We’re securely confirming it with Paddle. This usually takes less than a minute.
+                    Checkout finished. We’re securely confirming your payment. This usually takes less than a minute.
                   </p>
                 </div>
               </div>

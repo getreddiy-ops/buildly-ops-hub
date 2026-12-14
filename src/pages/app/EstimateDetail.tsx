@@ -43,6 +43,20 @@ export default function EstimateDetail() {
 
   useEffect(() => { load(); }, [id]);
 
+  const markWonAndConvert = async () => {
+    if (!est || !activeOrg || !user) return;
+    setConverting(true);
+    const { error } = await supabase.from("estimates")
+      .update({ status: "approved", accepted_at: new Date().toISOString() })
+      .eq("id", est.id);
+    if (error) {
+      setConverting(false);
+      return toast.error(error.message);
+    }
+    setEst({ ...est, status: "approved", accepted_at: new Date().toISOString() });
+    await convertToJob();
+  };
+
   const convertToJob = async () => {
     if (!est || !activeOrg || !user) return;
     setConverting(true);
@@ -149,6 +163,15 @@ export default function EstimateDetail() {
         }
       />
       <div className="mb-4 flex items-center gap-3"><StatusBadge status={est.status} /></div>
+
+      {est.status === "sent" && !linkedJobId && (
+        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="won-estimate-panel">
+          <span className="text-sm text-muted-foreground">Customer said yes in person or by phone?</span>
+          <Button size="sm" onClick={markWonAndConvert} disabled={converting}>
+            <Briefcase className="h-4 w-4" /> {converting ? "Creating job…" : "Mark it won and make a job"}
+          </Button>
+        </div>
+      )}
 
       {est.status === "approved" && (
         <div className="mb-4 flex flex-col gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, PanelLeft, Search, Database, Table2, FileText, X, Settings, Sparkles, LogOut, Home, Users, FolderOpen, Receipt, CalendarDays, Building2 } from "lucide-react";
 import { workspaceGroups } from "./navigation";
+import { builtInAiEnabled } from "@/lib/ai-feature";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ const commands = {
   home: [
     { label: "Workspace", items: [["/app", "Overview", Home], ["/app/calendar", "Calendar", CalendarDays]] },
     { label: "Open records", items: [["/app/customers", "Customers", Users], ["/app/jobs", "Jobs", FolderOpen], ["/app/estimates", "Estimates", FileText], ["/app/invoices", "Invoices", Receipt]] },
-    { label: "Assistant", items: [["/app/assistant", "Ask AI", Sparkles]] },
+    ...(builtInAiEnabled() ? [{ label: "Assistant", items: [["/app/assistant", "Ask AI", Sparkles]] as [string, string, typeof Home][] }] : []),
   ],
   records: [
     { label: "People", items: [["/app/customers", "Customers", Users], ["/app/leads", "Leads", Users], ["/app/vendors", "Vendors", Building2]] },

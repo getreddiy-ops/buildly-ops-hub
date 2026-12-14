@@ -20,6 +20,7 @@ import Demo from "./pages/Demo";
 import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
 import Signup from "./pages/Signup";
+import JoinTeam from "./pages/JoinTeam";
 import Onboarding from "./pages/Onboarding";
 import NotFound from "./pages/NotFound";
 import Privacy from "./pages/legal/Privacy";
@@ -57,6 +58,7 @@ import FieldJobs from "./pages/field/FieldJobs";
 import FieldMap from "./pages/field/FieldMap";
 import FieldCrew from "./pages/field/FieldCrew";
 import FieldAssistant from "./pages/field/FieldAssistant";
+import { builtInAiEnabled } from "@/lib/ai-feature";
 import Assistant from "./pages/app/Assistant";
 import CommandCenter from "./pages/app/CommandCenter";
 import Messages from "./pages/app/Messages";
@@ -119,6 +121,7 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/signup" element={<Signup />} />
+            <Route path="/join" element={<JoinTeam />} />
             <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
             {import.meta.env.DEV && <Route path="/onboarding-preview" element={<Onboarding />} />}
             <Route path="/legal/privacy" element={<Privacy />} />
@@ -169,7 +172,7 @@ const App = () => (
               <Route path="calendar" element={<Calendar />} />
               <Route path="approvals" element={<Approvals />} />
               <Route path="costing" element={<Costing />} />
-              <Route path="assistant" element={<PaywallGate feature="AI Assistant"><Assistant /></PaywallGate>} />
+              <Route path="assistant" element={builtInAiEnabled() ? <PaywallGate feature="AI Assistant" requires="base"><Assistant /></PaywallGate> : <Navigate to="/app" replace />} />
               <Route path="command-center" element={<CommandCenter />} />
               <Route path="phone-assistant" element={<PaywallGate feature="Phone Assistant" requires="premium"><PhoneAssistant /></PaywallGate>} />
               <Route path="messages" element={<Messages />} />

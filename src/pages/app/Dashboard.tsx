@@ -1,6 +1,7 @@
+import { builtInAiEnabled } from "@/lib/ai-feature";
 import { FolderCard } from "@/components/workspace/FolderCard";
 import { workspaceGroups } from "@/components/workspace/navigation";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { Database } from "@/integrations/supabase/types";
 import { TIME_ENTRY_TABLE } from "@/lib/time-clock";
+import { GetStartedCard } from "@/components/onboarding/GetStartedCard";
 
 type Job = Database["public"]["Tables"]["org_jobs"]["Row"] & { customers?: { name: string } | null };
 type Lead = Database["public"]["Tables"]["leads"]["Row"];
@@ -40,6 +42,8 @@ function StatTile({ label, value, to, icon: Icon }: { label: string; value: stri
 export default function Dashboard() {
   const { user, activeOrg } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const justFinishedSetup = searchParams.get("welcome") === "setup";
   const isAdmin = activeOrg?.role === "owner" || activeOrg?.role === "admin";
   const [loading, setLoading] = useState(true);
   const [upcomingJobs, setUpcomingJobs] = useState<Job[]>([]);
@@ -119,7 +123,8 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`Welcome back, ${firstName}`} description={todayLabel} actions={<Button asChild><Link to="/app/jobs">Open job folders <ArrowRight className="h-4 w-4" /></Link></Button>} />
+      <PageHeader title={justFinishedSetup ? `Welcome, ${firstName}` : `Welcome back, ${firstName}`} description={todayLabel} actions={<Button asChild><Link to="/app/jobs">Open job folders <ArrowRight className="h-4 w-4" /></Link></Button>} />
+      {isAdmin && activeOrg && <GetStartedCard orgId={activeOrg.organization_id} justFinishedSetup={justFinishedSetup} />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{workspaceGroups.slice(1).map(g => <Link key={g.to} to={g.to} className="rounded-xl border border-border bg-card p-4 transition hover:border-primary/50"><g.icon className="mb-4 h-5 w-5 text-primary" /><p className="text-sm font-semibold">{g.label}</p><p className="mt-1 text-xs text-muted-foreground">{g.description}</p></Link>)}</div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -179,6 +184,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {builtInAiEnabled() && (
       <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Sparkles className="h-5 w-5 text-primary" />
@@ -189,6 +195,7 @@ export default function Dashboard() {
         </div>
         <Button asChild><Link to="/app/assistant">Open Ask AI <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
       </Card>
+      )}
     </div>
   );
 }
