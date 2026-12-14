@@ -1,0 +1,120 @@
+name: FastTract iPhone test build (TestFlight)
+
+# Builds the iPhone app on a Mac runner, signs it with the Apple team's
+# App Store Connect API key and uploads it to TestFlight.
+# It runs only when a branch named testflight/... is pushed or someone starts it
+# by hand. It never submits the app for App Store review.
+#
+# Repository secrets (Settings > Secrets and variables > Actions), set by the
+# Apple account holder, never committed:
+#   APPLE_TEAM_ID       10-character Apple Developer team ID
+#   ASC_KEY_ID          App Store Connect API key ID
+#   ASC_ISSUER_ID       App Store Connect API issuer ID
+#   ASC_KEY_P8          full text of the downloaded AuthKey_XXXX.p8 file
+
+on:
+  push:
+    branches: ["testflight/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fasttract-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      # The new FastTract database ("fasttract"). The build talks to this
+      # database only, so sending it to phones is part of switching live.
+      VITE_SUPABASE_PROJECT_ID: dtjgwculyctshyccsyne
+      VITE_SUPABASE_URL: https://dtjgwculyctshyccsyne.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_8x7--lcZoYS1hzQQNjrjsQ_6gW0ybCe
+      RELEASE_VERSION: "1.0"
+    steps:
+      - name: Check the Apple secrets are set
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=""
+          for n in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!n}" ] || missing="$missing $n"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::APPLE_TEAM_ID must be 10 letters/digits"; exit 1; }
+
+      - name: Use Xcode 26
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install, test and build the app
+        run: |
+          npm ci
+          npm test
+          npm run build
+          grep -q dtjgwculyctshyccsyne dist/assets/*.js || { echo "::error::Build does not point at the new database"; exit 1; }
+          npx cap sync ios
+
+      - name: Write the App Store Connect key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+
+      - name: Archive, sign and upload to TestFlight
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          # Always higher than any earlier build: year.monthday.hourminute (UTC).
+          BUILD_NUMBER="$(date -u +%Y).$((10#$(date -u +%m%d))).$((10#$(date -u +%H%M)))"
+          echo "Build $RELEASE_VERSION ($BUILD_NUMBER)"
+          KEY="$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          OUT="$RUNNER_TEMP/build"
+          mkdir -p "$OUT"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -resolvePackageDependencies
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$OUT/FastTract.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            "${AUTH[@]}" archive
+          PL="$OUT/ExportOptions.plist"
+          plutil -create xml1 "$PL"
+          plutil -insert method -string app-store-connect "$PL"
+          plutil -insert destination -string upload "$PL"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$PL"
+          plutil -insert signingStyle -string automatic "$PL"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$PL"
+          plutil -insert uploadSymbols -bool YES "$PL"
+          xcodebuild -exportArchive -archivePath "$OUT/FastTract.xcarchive" \
+            -exportOptionsPlist "$OUT/ExportOptions.plist" -exportPath "$OUT/export" "${AUTH[@]}"
+          echo "### Uploaded FastTract $RELEASE_VERSION ($BUILD_NUMBER) to TestFlight" >> "$GITHUB_STEP_SUMMARY"
+          echo "Database: new FastTract database (dtjgwculyctshyccsyne)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
