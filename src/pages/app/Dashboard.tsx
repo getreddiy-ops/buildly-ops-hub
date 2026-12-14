@@ -1,3 +1,4 @@
+import { builtInAiEnabled } from "@/lib/ai-feature";
 import { FolderCard } from "@/components/workspace/FolderCard";
 import { workspaceGroups } from "@/components/workspace/navigation";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -183,6 +184,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {builtInAiEnabled() && (
       <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Sparkles className="h-5 w-5 text-primary" />
@@ -193,6 +195,7 @@ export default function Dashboard() {
         </div>
         <Button asChild><Link to="/app/assistant">Open Ask AI <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
       </Card>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { builtInAiEnabled } from "@/lib/ai-feature";
 import { FormWizard } from "@/components/FormWizard";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -232,8 +233,8 @@ export default function Estimates() {
         description="Drafts, sent, approved, rejected."
         actions={
           <div className="flex flex-wrap gap-2">
-          {activeOrg && <PhotoEstimateDialog organizationId={activeOrg.organization_id} onDraftReady={applyPhotoDraft} defaultOpen={startMode === "photo"} />}
-          {(activeOrg?.role === "owner" || activeOrg?.role === "admin") && (
+          {builtInAiEnabled() && activeOrg && <PhotoEstimateDialog organizationId={activeOrg.organization_id} onDraftReady={applyPhotoDraft} defaultOpen={startMode === "photo"} />}
+          {builtInAiEnabled() && (activeOrg?.role === "owner" || activeOrg?.role === "admin") && (
             <Button variant="outline" onClick={() => nav("/app/assistant?mode=estimate")}>
               <Sparkles className="h-4 w-4" /> Build with AI
             </Button>

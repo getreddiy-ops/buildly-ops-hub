@@ -1,3 +1,4 @@
+import { builtInAiEnabled } from "@/lib/ai-feature";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Building2, CreditCard, FileText, Loader2, LogOut, Mail, Palette, Phone, Save, Users } from "lucide-react";
@@ -211,7 +212,7 @@ export default function Settings() {
 
       <QuickBooksCard />
 
-      <AiAssistantCard />
+      {builtInAiEnabled() && <AiAssistantCard />}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <SettingsCard

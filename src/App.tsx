@@ -58,6 +58,7 @@ import FieldJobs from "./pages/field/FieldJobs";
 import FieldMap from "./pages/field/FieldMap";
 import FieldCrew from "./pages/field/FieldCrew";
 import FieldAssistant from "./pages/field/FieldAssistant";
+import { builtInAiEnabled } from "@/lib/ai-feature";
 import Assistant from "./pages/app/Assistant";
 import CommandCenter from "./pages/app/CommandCenter";
 import Messages from "./pages/app/Messages";
@@ -171,7 +172,7 @@ const App = () => (
               <Route path="calendar" element={<Calendar />} />
               <Route path="approvals" element={<Approvals />} />
               <Route path="costing" element={<Costing />} />
-              <Route path="assistant" element={<PaywallGate feature="AI Assistant" requires="base"><Assistant /></PaywallGate>} />
+              <Route path="assistant" element={builtInAiEnabled() ? <PaywallGate feature="AI Assistant" requires="base"><Assistant /></PaywallGate> : <Navigate to="/app" replace />} />
               <Route path="command-center" element={<CommandCenter />} />
               <Route path="phone-assistant" element={<PaywallGate feature="Phone Assistant" requires="premium"><PhoneAssistant /></PaywallGate>} />
               <Route path="messages" element={<Messages />} />
