@@ -27,8 +27,10 @@ function server(options: { openShift?: boolean; lineFailure?: boolean; unauthori
     if (table === "org_invoices") return Response.json([{ id: "invoice-A", number: "INV-A", status: "draft", total: 100, ...body }]);
     if (table === "org_invoice_line_items" && options.lineFailure) return Response.json({ message: "Line item rejected" }, { status: 400 });
     if (table === "contractor_time_entries") {
-      return Response.json(method === "GET" ? (options.openShift ? [{ id: "shift-A", job_id: "job-A", job_title: "Patio", clock_in: "2026-10-06T08:00:00Z" }] : []) : [{ id: "shift-A", ...body }]);
+      return Response.json(method === "GET" ? (options.openShift ? [{ id: "shift-A", user_id: "user-B", job_id: "job-A", job_title: "Patio", clock_in: "2026-10-06T08:00:00Z" }] : []) : [{ id: "shift-A", ...body }]);
     }
+    if (table === "profiles") return Response.json([{ id: "user-B", full_name: "Sam Crew" }]);
+    if (table === "estimates") return Response.json(method === "GET" ? [{ id: "est-A", title: "Deck", status: "draft", total: 500 }] : [{ id: "est-A", title: "Deck", ...body }]);
     return Response.json([]);
   });
   new Function("Deno", "fetch", code)({
@@ -50,22 +52,42 @@ describe("MCP authentication and business selection", () => {
     method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: { name: "list_customers", arguments: {} } }),
   });
-  it("publishes tool schemas without accessing business records", async () => {
+  it("publishes tool schemas to a signed-in user without reading business records", async () => {
     const s = server();
-    const response = await s.handler(request("tools/list"));
+    const response = await s.handler(request("tools/list", "test-token"));
     const body = await response.json();
     expect(body.result.tools.some((tool: any) => tool.name === "list_organizations")).toBe(true);
     expect(body.result.tools.find((tool: any) => tool.name === "create_estimate").inputSchema.properties.organization_id).toBeDefined();
     expect(body.result.tools.every((tool: any) => tool.securitySchemes[0].type === "oauth2")).toBe(true);
-    expect(s.fetcher).not.toHaveBeenCalled();
+    expect(s.calls).toHaveLength(0);
   });
-  it("advertises discovery on unauthenticated data requests without reading records", async () => {
+  it.each(["initialize", "tools/list", "tools/call"])("asks for sign-in on %s without a token, reading nothing", async method => {
     const s = server();
-    const response = await s.handler(request("tools/call"));
+    const response = await s.handler(request(method));
     expect(response.status).toBe(401);
     expect(response.headers.get("WWW-Authenticate")).toContain('resource_metadata="https://test.invalid/functions/v1/mcp/.well-known/oauth-protected-resource"');
-    expect((await response.json()).result._meta["mcp/www_authenticate"][0]).toContain('error="invalid_token"');
+    expect(response.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
+    expect((await response.json()).error.code).toBe(-32001);
     expect(s.fetcher).not.toHaveBeenCalled();
+  });
+  it("negotiates a supported protocol version", async () => {
+    const s = server();
+    const ask = (version: string) => s.handler(new Request("https://test.invalid/functions/v1/mcp", {
+      method: "POST", headers: { Authorization: "Bearer test-token" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: version } }),
+    })).then(r => r.json());
+    expect((await ask("2025-06-18")).result.protocolVersion).toBe("2025-06-18");
+    expect((await ask("1999-01-01")).result.protocolVersion).toBe("2025-06-18");
+  });
+  it("accepts notifications and refuses a server-sent event stream", async () => {
+    const s = server();
+    const note = await s.handler(new Request("https://test.invalid/functions/v1/mcp", {
+      method: "POST", headers: { Authorization: "Bearer test-token" },
+      body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+    }));
+    expect(note.status).toBe(202);
+    const stream = await s.handler(new Request("https://test.invalid/functions/v1/mcp", { headers: { Accept: "text/event-stream" } }));
+    expect(stream.status).toBe(405);
   });
   it.each([{ unauthorized: true }, { anonymous: true }])("rejects invalid or anonymous users: %j", async options => {
     const s = server(options);
@@ -158,5 +180,56 @@ describe("native MCP production schema", () => {
     const update = s.calls.find(c => c.method === "PATCH");
     expect(update?.table).toBe("contractor_time_entries");
     expect(update?.query.get("organization_id")).toBe("eq.org-A");
+  });
+});
+
+describe("connector tools for running the business by voice", () => {
+  it("updates only the supplied job fields, and only after confirmation", async () => {
+    const s = server();
+    const preview = await s.call("update_job", { job_id: "job-A", status: "in_progress", scheduled_start: "2026-12-15T08:00:00-08:00" });
+    expect(preview.structuredContent.pending).toBe(true);
+    expect(s.calls.some(c => c.method === "PATCH")).toBe(false);
+    await s.call("update_job", { job_id: "job-A", status: "in_progress", scheduled_start: "2026-12-15T08:00:00-08:00", confirm: true });
+    const patch = s.calls.find(c => c.method === "PATCH");
+    expect(patch?.table).toBe("org_jobs");
+    expect(patch?.query.get("organization_id")).toBe("eq.org-A");
+    expect(patch?.body).toEqual({ status: "in_progress", scheduled_start: "2026-12-15T08:00:00-08:00" });
+  });
+  it("refuses an empty job update", async () => {
+    const s = server();
+    const result = await s.call("update_job", { job_id: "job-A", confirm: true });
+    expect(result.isError).toBe(true);
+    expect(s.calls.some(c => c.method === "PATCH")).toBe(false);
+  });
+  it("updates a customer in its own business", async () => {
+    const s = server();
+    await s.call("update_customer", { customer_id: "customer-A", phone: "555-0100", confirm: true });
+    const patch = s.calls.find(c => c.method === "PATCH");
+    expect(patch?.table).toBe("customers");
+    expect(patch?.body).toEqual({ phone: "555-0100" });
+  });
+  it("changes an estimate's status after confirmation", async () => {
+    const s = server();
+    await s.call("update_estimate_status", { estimate_id: "est-A", status: "sent" });
+    expect(s.calls.some(c => c.method === "PATCH")).toBe(false);
+    await s.call("update_estimate_status", { estimate_id: "est-A", status: "sent", confirm: true });
+    expect(s.calls.find(c => c.method === "PATCH")?.body).toEqual({ status: "sent" });
+  });
+  it("says who is clocked in, by name", async () => {
+    const s = server({ openShift: true });
+    const result = await s.call("whos_working", {});
+    expect(result.structuredContent.clocked_in).toEqual([{ name: "Sam Crew", job_id: "job-A", job_title: "Patio", clock_in: "2026-10-06T08:00:00Z" }]);
+  });
+  it("keeps crew-wide views to owners and admins", async () => {
+    const s = server({ memberships: [{ organization_id: "org-A", role: "worker" }], openShift: true });
+    expect((await s.call("whos_working", {})).isError).toBe(true);
+    await s.call("list_time_entries", {});
+    expect(s.calls.find(c => c.table === "contractor_time_entries")?.query.get("user_id")).toBe("eq.user-A");
+  });
+  it("blocks workers from changing jobs", async () => {
+    const s = server({ memberships: [{ organization_id: "org-A", role: "worker" }] });
+    const result = await s.call("update_job", { job_id: "job-A", status: "completed", confirm: true });
+    expect(result.isError).toBe(true);
+    expect(s.calls.some(c => c.method !== "GET")).toBe(false);
   });
 });
