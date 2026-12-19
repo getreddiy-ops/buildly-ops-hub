@@ -291,8 +291,8 @@ export default function FieldClock({ embedded = false, onEntryChanged }: FieldCl
   if (openEntry) {
     return (
       <div className={embedded ? "space-y-4 text-center" : "mx-auto max-w-sm space-y-6 pt-6 text-center"}>
-        <div className="rounded-2xl border border-primary/30 bg-primary/5 p-8">
-          <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-primary/20 text-primary">
+        <div className="crew-shift is-running rounded-2xl border p-8">
+          <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full crew-clock-icon">
             <Clock className="h-7 w-7" />
           </div>
           <p className="text-sm uppercase tracking-wide text-muted-foreground">Clocked in</p>
@@ -314,8 +314,8 @@ export default function FieldClock({ embedded = false, onEntryChanged }: FieldCl
 
   return (
     <div className={embedded ? "space-y-5" : "mx-auto max-w-sm space-y-5 pt-6"}>
-      <div className="rounded-2xl border border-border bg-card p-6 text-center">
-        <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-muted text-muted-foreground">
+      <div className="crew-shift rounded-2xl border p-6 text-center">
+        <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full crew-clock-icon">
           <Clock className="h-7 w-7" />
         </div>
         <p className="text-sm uppercase tracking-wide text-muted-foreground">You're clocked out</p>

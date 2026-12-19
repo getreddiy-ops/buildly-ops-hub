@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Clock, Briefcase, User, LogOut, Users, Sparkles, CalendarDays } from "lucide-react";
+import { Clock, Briefcase, LogOut } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,7 @@ export default function FieldAppShell() {
   const navigate = useNavigate();
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="crew-app flex min-h-screen flex-col bg-background">
       <header className="flex items-center justify-between border-b border-border px-4 py-3">
         <Logo to="/field" />
         <button
@@ -28,7 +28,7 @@ export default function FieldAppShell() {
       <main className="flex-1 overflow-y-auto px-4 py-6 pb-24">
         <Outlet />
       </main>
-      <nav aria-label="Crew dashboard" className="fixed bottom-0 left-0 right-0 grid grid-cols-2 border-t border-border bg-card">
+      <nav aria-label="Crew dashboard" className="crew-nav fixed bottom-0 left-0 right-0 grid grid-cols-2 border-t border-border bg-card">
         {items.map((it) => (
           <NavLink
             key={it.to}
@@ -36,7 +36,7 @@ export default function FieldAppShell() {
             end={it.end}
             className={({ isActive }) =>
               cn(
-                "flex flex-col items-center gap-1 py-3 text-xs",
+                "flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-xs",
                 isActive ? "text-primary" : "text-muted-foreground",
               )
             }
