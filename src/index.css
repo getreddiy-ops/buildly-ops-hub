@@ -396,3 +396,105 @@
 .cloud-three { top: 68%; }
 .has-weather:not(:has(.access-navigation)) .weather-forecast-bar { left: 28px; }
 @media (max-width: 767px) { .has-weather:not(:has(.access-navigation)) .weather-forecast-bar { left: 17px; } }
+
+
+/* Use the same section colors on the dashboard, ribbon, folders and open tabs. */
+@media screen {
+  .access-app { --area: #b23d0b; }
+  .access-app [data-area="Customers"] { --area: #6940b9; }
+  .access-app [data-area="Jobs"] { --area: #175ac1; }
+  .access-app [data-area="Money"] { --area: #00745c; }
+  .access-app [data-area="Company"] { --area: #97500c; }
+  .access-titlebar { background: linear-gradient(110deg, #101e34, #203c58); }
+  .access-theme main h1 { color: #14253c; }
+  .access-app:not(.has-weather) .access-document-area { background: #eef3f9; }
+  .access-navigation { background: #f7f9fc; }
+  .access-object-group, .access-command-group small { color: #53647b; }
+  .access-command svg, .access-object svg, .access-document-tab > a svg,
+  .workspace-folder .text-primary { color: var(--area); }
+  .access-command:hover, .access-command[aria-current], .access-object:hover,
+  .access-object.is-active, .access-document-tab.is-active {
+    background: color-mix(in srgb, var(--area) 9%, white);
+    color: var(--area);
+    border-color: color-mix(in srgb, var(--area) 24%, white);
+  }
+  .access-object.is-active { box-shadow: inset 3px 0 var(--area); }
+  .access-command[aria-current] { font-weight: 650; }
+  .access-document-tab:not(.is-active) { background: #ffffffed; color: #46576d; }
+  .workspace-folder::before, .workspace-tile {
+    border-color: color-mix(in srgb, var(--area) 22%, white);
+    background: color-mix(in srgb, var(--area) 10%, white);
+  }
+  .workspace-tile {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--area) 10%, white), white 95%);
+    color: #172941;
+    overflow-wrap: anywhere;
+    box-shadow: 0 2px 4px #14253c09;
+  }
+  .workspace-tile > svg {
+    width: 38px;
+    height: 38px;
+    padding: 8px;
+    border-radius: 11px;
+    color: white;
+    background: var(--area);
+  }
+  .workspace-folder span:has(> .lucide-folder) { background: color-mix(in srgb, var(--area) 10%, white); }
+  .workspace-tile:hover, .workspace-folder:hover { border-color: var(--area); }
+  .workspace-tile:focus-visible, .access-command:focus-visible, .crew-nav a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+
+  /* Crew clock and navigation use independent light and dark tokens. */
+  .crew-app { --crew-accent: #175ac1; --running: #00745c; }
+  .dark .crew-app { --crew-accent: #91bfff; --running: #59e2ba; }
+  .crew-shift {
+    --shift: var(--crew-accent);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--shift) 13%, hsl(var(--card))), hsl(var(--card)));
+    border-color: color-mix(in srgb, var(--shift) 32%, hsl(var(--card)));
+    overflow-wrap: anywhere;
+  }
+  .crew-shift.is-running { --shift: var(--running); }
+  .crew-clock-icon {
+    color: var(--shift);
+    background: color-mix(in srgb, var(--shift) 12%, hsl(var(--card)));
+  }
+  .crew-nav { padding: 5px 8px calc(5px + env(safe-area-inset-bottom)); gap: 8px; }
+  .crew-nav a { border-radius: 12px; }
+  .crew-nav a[aria-current] {
+    color: var(--crew-accent);
+    font-weight: 650;
+    background: color-mix(in srgb, var(--crew-accent) 11%, hsl(var(--card)));
+  }
+}
+
+@keyframes ft-arrive {
+  from { opacity: .6; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ft-select {
+  0% { transform: scale(.86); }
+  65% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .workspace-tile, .access-command, .crew-nav a {
+    transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  }
+  .workspace-tile, .access-ribbon-panel[data-state=active] .access-command-group,
+  .access-document-tab.is-active { animation: ft-arrive 190ms ease-out backwards; }
+  .workspace-tile:nth-child(2) { animation-delay: 35ms; }
+  .workspace-tile:nth-child(3) { animation-delay: 70ms; }
+  .workspace-tile:nth-child(4) { animation-delay: 105ms; }
+  .crew-nav a[aria-current] svg, .crew-shift.is-running .crew-clock-icon,
+  .access-object.is-active svg { animation: ft-select 240ms ease-out; }
+  .workspace-tile:active, .access-command:active, .crew-nav a:active { transform: scale(.97); }
+}
+@media screen and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .workspace-tile:hover:not(:active) {
+    transform: translateY(-3px);
+    box-shadow: 0 7px 18px color-mix(in srgb, var(--area) 14%, transparent);
+  }
+  .access-command:hover:not(:active) { transform: translateY(-2px); }
+}
