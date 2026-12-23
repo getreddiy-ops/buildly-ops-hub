@@ -53,9 +53,9 @@ const capabilities = [
 
 const faqItems = [
   { q: "What is FastTract?", a: "FastTract is a Contractor OS that connects leads, customers, estimates, jobs, schedules, crews, invoices, and job costs in one workspace." },
-  { q: "Do I need an AI provider?", a: "No. FastTract's core contractor workflows work without AI. Bring-your-own AI connections are planned for a later release and are not available yet." },
+  { q: "Do I need an AI provider?", a: "No. Every FastTract plan includes a built-in AI assistant that drafts estimates and answers questions about your business. You don't need your own AI account." },
   { q: "Who is FastTract for?", a: "FastTract is built for contractors who need the office and field team working from the same customer, estimate, job, and time records." },
-  { q: "What does the trial include?", a: "The 7-day trial includes the FastTract core plan. A card is required, but you are not charged until the trial ends. Cancel anytime." },
+  { q: "What does the trial include?", a: "The 7-day trial includes the FastTract core plan and 5 AI estimates. No card is needed, so nothing is charged unless you pick a plan." },
 ];
 
 const softwareSchema = {
@@ -71,7 +71,7 @@ const softwareSchema = {
 };
 
 function TrialNote() {
-  return <p className="mt-3 text-xs text-muted-foreground">7-day trial · Card required · No charge until the trial ends · Cancel anytime</p>;
+  return <p className="mt-3 text-xs text-muted-foreground">7-day free trial · No card needed · Cancel anytime</p>;
 }
 
 function ProductTour() {
@@ -134,7 +134,7 @@ export default function Landing() {
     <MarketingShell>
       <SEO
         title="FastTract | Contractor OS for Office and Field Work"
-        description="Run leads, estimates, jobs, schedules, crews, time tracking, invoices, and job costs from one Contractor OS. AI is optional and not required."
+        description="Run leads, estimates, jobs, schedules, crews, time tracking, invoices, and job costs from one Contractor OS. Includes a built-in AI assistant."
         path="/"
         jsonLd={softwareSchema}
       />
@@ -148,11 +148,11 @@ export default function Landing() {
             Run every job. <span className="text-gradient-primary">Keep the business in sync.</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-            FastTract connects leads, estimates, jobs, schedules, crews, invoices, and job costs from the first inquiry through final payment. Core workflows work without an AI provider.
+            FastTract connects leads, estimates, jobs, schedules, crews, invoices, and job costs from the first inquiry through final payment. A built-in AI assistant drafts estimates and learns how your business prices work.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button size="lg" asChild><Link to="/pricing">Choose your FastTract plan</Link></Button>
-            <Button size="lg" variant="outline" asChild><Link to="/demo">Watch product tour</Link></Button>
+            <Button size="lg" asChild><Link to="/signup">Start your free trial</Link></Button>
+            <Button size="lg" variant="outline" asChild><Link to="/pricing">See plans</Link></Button>
           </div>
           <TrialNote />
         </div>
@@ -228,7 +228,7 @@ export default function Landing() {
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Simple monthly pricing</p>
             <h2 className="mt-3 text-3xl font-bold">Choose the FastTract plan for your business.</h2>
-            <p className="mt-4 text-muted-foreground">Choose Basic, Pro, or Enterprise, monthly or annual. Online checkout is coming soon. Contact us and we'll get you set up.</p>
+            <p className="mt-4 text-muted-foreground">Start with a 7-day free trial, no card needed. Then choose Basic, Pro, or Enterprise, monthly or annual.</p>
             <Button className="mt-6" asChild><Link to="/pricing">Compare FastTract plans <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
           </div>
           <div className="grid gap-4">
@@ -244,9 +244,9 @@ export default function Landing() {
       <section className="border-y border-border bg-primary/5">
         <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 lg:px-8">
           <h2 className="text-3xl font-bold">Bring your office and field work together.</h2>
-          <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">Set up your company, invite your crew, and start tracking customers, estimates, jobs, time, and costs. AI is optional.</p>
+          <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">Set up your company, invite your crew, and start tracking customers, estimates, jobs, time, and costs. Try it free for 7 days, no card needed.</p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <Button size="lg" asChild><Link to="/pricing">Choose your FastTract plan</Link></Button>
+            <Button size="lg" asChild><Link to="/signup">Start your free trial</Link></Button>
             <Button size="lg" variant="outline" asChild><Link to="/demo">See FastTract in action</Link></Button>
           </div>
           <TrialNote />

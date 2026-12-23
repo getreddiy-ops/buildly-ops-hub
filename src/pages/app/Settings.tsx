@@ -4,6 +4,7 @@ import { Building2, CreditCard, FileText, Loader2, LogOut, Mail, Palette, Phone,
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { QuickBooksCard } from "@/components/settings/QuickBooksCard";
+import { AiAssistantCard } from "@/components/settings/AiAssistantCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -209,6 +210,8 @@ export default function Settings() {
       </Card>
 
       <QuickBooksCard />
+
+      <AiAssistantCard />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <SettingsCard

@@ -169,7 +169,7 @@ const App = () => (
               <Route path="calendar" element={<Calendar />} />
               <Route path="approvals" element={<Approvals />} />
               <Route path="costing" element={<Costing />} />
-              <Route path="assistant" element={<PaywallGate feature="AI Assistant"><Assistant /></PaywallGate>} />
+              <Route path="assistant" element={<PaywallGate feature="AI Assistant" requires="base"><Assistant /></PaywallGate>} />
               <Route path="command-center" element={<CommandCenter />} />
               <Route path="phone-assistant" element={<PaywallGate feature="Phone Assistant" requires="premium"><PhoneAssistant /></PaywallGate>} />
               <Route path="messages" element={<Messages />} />
