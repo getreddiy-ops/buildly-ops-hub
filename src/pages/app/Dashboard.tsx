@@ -120,7 +120,9 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader title={`Welcome back, ${firstName}`} description={todayLabel} actions={<Button asChild><Link to="/app/jobs">Open job folders <ArrowRight className="h-4 w-4" /></Link></Button>} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{workspaceGroups.slice(1).map(g => <Link key={g.to} to={g.to} className="rounded-xl border border-border bg-card p-4 transition hover:border-primary/50"><g.icon className="mb-4 h-5 w-5 text-primary" /><p className="text-sm font-semibold">{g.label}</p><p className="mt-1 text-xs text-muted-foreground">{g.description}</p></Link>)}</div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{workspaceGroups.slice(1).map(g => <Link key={g.to} to={g.to} data-area={g.label} className="workspace-tile min-w-0 rounded-xl border bg-card p-4 text-left">
+          <g.icon aria-hidden="true" className="mb-3" />
+          <p className="text-sm font-semibold">{g.label}</p><p className="mt-1 text-xs text-muted-foreground">{g.description}</p></Link>)}</div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Active jobs" value={activeJobCount} to="/app/jobs" icon={Briefcase} />
