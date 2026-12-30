@@ -36,3 +36,26 @@ export function readableForeground(hex: string): string {
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return luminance > 0.6 ? "0 0% 10%" : "0 0% 100%";
 }
+
+
+// Normalize tenant-supplied colors; do not allow arbitrary CSS or URL values.
+export function normalHex(value: string | null | undefined): string | null {
+  if (!value || !/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(value)) return null;
+  return value.length === 4 ? "#" + value.slice(1).split("").map(c => c+c).join("") : value;
+}
+export function rgbHex(value: string): [number, number, number] {
+  const hex = normalHex(value) || "#000000";
+  return [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)) as [number,number,number];
+}
+function luminance(rgb: [number,number,number]) {
+  const v = rgb.map(n=>n/255).map(n=>n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4);
+  return .2126*v[0]+.7152*v[1]+.0722*v[2];
+}
+export function lightSurfaceInk(value: string): string {
+  let rgb=rgbHex(value);
+  while (luminance(rgb) > (1.05/4.5-.05)) rgb=rgb.map(n=>Math.floor(n*.92)) as [number,number,number];
+  return "#"+rgb.map(n=>n.toString(16).padStart(2,"0")).join("");
+}
+export function contrastInk(value: string): string {
+  return luminance(rgbHex(value)) > Math.sqrt(1.05*.05)-.05 ? "#000000" : "#FFFFFF";
+}

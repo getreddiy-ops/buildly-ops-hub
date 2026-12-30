@@ -55,7 +55,11 @@ export default function Branding() {
     setDocs((d) => ({ ...d, [activeDoc]: { ...d[activeDoc], [field]: val } }));
 
   const onUpload = async (file: File) => {
-    if (!orgId) return;
+    if (!orgId || !["owner", "admin"].includes(activeOrg?.role ?? "")) return;
+    if (!["image/png", "image/jpeg", "image/webp", "image/svg+xml"].includes(file.type)) {
+      toast.error("Choose a PNG, JPG, WebP, or SVG logo");
+      return;
+    }
     if (file.size > 2 * 1024 * 1024) {
       toast.error("Logo must be under 2MB");
       return;
@@ -71,16 +75,15 @@ export default function Branding() {
       setUploading(false);
       return;
     }
-    // Remove old logo if any
-    if (branding?.logo_url) {
-      await supabase.storage.from("branding").remove([branding.logo_url]);
-    }
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("organizations")
       .update({ logo_url: path })
-      .eq("id", orgId);
-    if (error) toast.error(error.message);
-    else {
+      .eq("id", orgId).select("id").maybeSingle();
+    if (error || updated?.id !== orgId) {
+      await supabase.storage.from("branding").remove([path]);
+      toast.error(error?.message ?? "Company logo was not saved");
+    } else {
+      if (branding?.logo_url?.startsWith(orgId + "/")) await supabase.storage.from("branding").remove([branding.logo_url]);
       toast.success("Logo updated");
       await refresh();
     }
@@ -88,9 +91,10 @@ export default function Branding() {
   };
 
   const onRemoveLogo = async () => {
-    if (!orgId || !branding?.logo_url) return;
+    if (!orgId || !branding?.logo_url?.startsWith(orgId + "/") || !["owner", "admin"].includes(activeOrg?.role ?? "")) return;
+    const { data, error } = await supabase.from("organizations").update({ logo_url: null }).eq("id", orgId).select("id").maybeSingle();
+    if (error || data?.id !== orgId) return toast.error(error?.message ?? "Logo was not removed");
     await supabase.storage.from("branding").remove([branding.logo_url]);
-    await supabase.from("organizations").update({ logo_url: null }).eq("id", orgId);
     toast.success("Logo removed");
     refresh();
   };

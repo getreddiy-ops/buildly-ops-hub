@@ -498,3 +498,31 @@
   }
   .access-command:hover:not(:active) { transform: translateY(-2px); }
 }
+
+/* Tenant brand tokens are active only inside the authenticated workspace.
+   Exact logo palette on chrome, contrast-corrected ink on white. */
+:root.org-branded.access-workspace, :root.org-branded .access-theme {
+  --primary: var(--org-brand-primary-hsl) !important;
+  --primary-foreground: var(--org-brand-on-primary) !important;
+  --ring: var(--org-brand-primary-hsl) !important;
+  --accent: var(--org-brand-tint-hsl) !important;
+  --accent-foreground: var(--org-brand-primary-hsl);
+  --sidebar-primary: var(--org-brand-accent-hsl);
+  --sidebar-primary-foreground: var(--org-brand-on-accent);
+  --gradient-primary: linear-gradient(135deg,var(--org-brand-ink),var(--org-brand-raw));
+}
+.org-branded .access-titlebar { background: var(--org-brand-secondary); color: var(--org-brand-secondary-text); border-bottom: 3px solid var(--org-brand-raw); }
+.org-branded .access-brand { color: var(--org-brand-secondary-text); }
+.org-branded .access-window-title, .org-branded .access-user { color: var(--org-brand-secondary-text); }
+.access-brand img.access-company-logo { width: 42px; height: 42px; padding: 0; background: transparent; border-radius: 4px; }
+.access-brand strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.access-company-switcher { max-width: min(240px,35vw); border: 1px solid currentColor; border-radius: 5px; background: transparent; padding: 4px 7px; color: inherit; }
+.access-company-switcher option { color: #111; background: #fff; }
+.org-branded .access-ribbon-tablist [role=tab][data-state=active] { border-bottom-color: var(--org-brand-ink); }
+.org-branded .access-app, .org-branded .access-app [data-area] { --area: var(--org-brand-ink); }
+.org-branded .access-app:not(.has-weather) .access-document-area, .org-branded .access-navigation { background: color-mix(in srgb, var(--org-brand-raw) 4%, #f7f8f8); }
+.org-branded .access-theme main h1 { color: var(--org-brand-secondary); }
+.org-branded .access-command svg, .org-branded .access-object svg, .org-branded .access-document-tab > a svg { color: var(--org-brand-ink); }
+.org-branded .access-object.is-active { box-shadow: inset 3px 0 var(--org-brand-ink); }
+.org-branded .weather-location-save { background: var(--org-brand-ink); color: white; }
+@media(max-width:767px) { .access-brand strong { max-width: 105px; font-size: 12px; } .access-company-switcher { max-width: 36vw; } }

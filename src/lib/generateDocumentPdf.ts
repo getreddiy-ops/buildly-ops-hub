@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { normalHex, lightSurfaceInk, rgbHex } from "@/lib/color";
 
 export type DocArgs = {
   doc_type: string;
@@ -18,6 +19,9 @@ export type OrgHeader = {
   email?: string;
   phone?: string;
   website?: string;
+  brandColor?: string | null;
+  secondaryColor?: string | null;
+  logoDataUrl?: string;
 };
 
 const PAGE_W = 612; // pt (Letter)
@@ -28,6 +32,10 @@ const CONTENT_W = PAGE_W - MARGIN * 2;
 export function generateDocumentPdf(args: DocArgs, org: OrgHeader = {}): { blob: Blob; filename: string } {
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   let y = MARGIN;
+  const primary = normalHex(org.brandColor);
+  const secondary = normalHex(org.secondaryColor);
+  const accent = primary ? rgbHex(lightSurfaceInk(primary)) : [217, 83, 30] as [number,number,number];
+  const rule = primary ? rgbHex(primary) : [220, 200, 180] as [number,number,number];
 
   const ensureSpace = (needed: number) => {
     if (y + needed > PAGE_H - MARGIN) {
@@ -52,6 +60,16 @@ export function generateDocumentPdf(args: DocArgs, org: OrgHeader = {}): { blob:
   };
 
   // ---- Header: org block (left) + doc type (right) ----
+  if (org.logoDataUrl) {
+    const props = doc.getImageProperties(org.logoDataUrl);
+    const scale = Math.min(76 / props.width, 64 / props.height);
+    doc.addImage(org.logoDataUrl, "PNG", MARGIN, y, props.width*scale, props.height*scale);
+    y += props.height*scale + 14;
+  }
+  if (secondary && primary) {
+    doc.setFillColor(...rgbHex(secondary));
+    doc.rect(MARGIN, y-12, CONTENT_W, 3, "F");
+  }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(20, 20, 20);
@@ -68,7 +86,7 @@ export function generateDocumentPdf(args: DocArgs, org: OrgHeader = {}): { blob:
   // Doc type badge on the right
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.setTextColor(217, 83, 30); // ember accent
+  doc.setTextColor(...accent);
   const typeLabel = args.doc_type.replace(/_/g, " ").toUpperCase();
   doc.text(typeLabel, PAGE_W - MARGIN, y + 4, { align: "right" });
   doc.setFont("helvetica", "normal");
@@ -79,7 +97,7 @@ export function generateDocumentPdf(args: DocArgs, org: OrgHeader = {}): { blob:
   y = Math.max(orgY, y + 40) + 10;
 
   // Divider
-  doc.setDrawColor(220, 200, 180);
+  doc.setDrawColor(...rule);
   doc.setLineWidth(0.6);
   doc.line(MARGIN, y, PAGE_W - MARGIN, y);
   y += 18;
@@ -131,7 +149,7 @@ export function generateDocumentPdf(args: DocArgs, org: OrgHeader = {}): { blob:
     doc.text("PRICE", cols.price, y, { align: "right" });
     doc.text("TOTAL", cols.total, y, { align: "right" });
     y += 6;
-    doc.setDrawColor(220, 200, 180);
+    doc.setDrawColor(...rule);
     doc.line(MARGIN, y, PAGE_W - MARGIN, y);
     y += 10;
 
@@ -158,7 +176,7 @@ export function generateDocumentPdf(args: DocArgs, org: OrgHeader = {}): { blob:
 
     // Totals
     y += 6;
-    doc.setDrawColor(220, 200, 180);
+    doc.setDrawColor(...rule);
     doc.line(cols.price - 80, y, PAGE_W - MARGIN, y);
     y += 14;
     const taxRate = Number(args.tax_rate ?? 0);
@@ -179,7 +197,7 @@ export function generateDocumentPdf(args: DocArgs, org: OrgHeader = {}): { blob:
     }
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
-    doc.setTextColor(217, 83, 30);
+    doc.setTextColor(...accent);
     doc.text("Total", cols.price, y, { align: "right" });
     doc.text(`$${total.toFixed(2)}`, cols.total, y, { align: "right" });
     doc.setFont("helvetica", "normal");

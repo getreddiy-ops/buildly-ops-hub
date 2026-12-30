@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import fasttractLogo from "@/assets/fasttract-logo.png";
 import { WeatherBackdrop } from "./WeatherBackdrop";
 
-type Props = { children: ReactNode; path: string; name: string; company: string; preview?: boolean; onSignOut?: () => void; admin?: boolean; weatherUserId?: string };
+type Props = { children: ReactNode; path: string; name: string; company: string; preview?: boolean; onSignOut?: () => void; admin?: boolean; weatherUserId?: string; companyLogo?: string; organizations?: {id: string; name: string}[]; activeOrganizationId?: string; onOrganizationChange?: (id: string) => void };
 const objects = workspaceGroups.flatMap(group => group.items);
 function documentName(path: string) {
   return objects.find(item => item.to === path)?.label || workspaceGroups.find(group => group.to === path)?.label || (path === "/app/assistant" ? "Ask AI" : path.startsWith("/app/jobs/") ? "Job details" : "Workspace");
@@ -27,7 +27,7 @@ const commands = {
   company: [{ label: "Company setup", items: [["/app/business-profile", "Business profile", Building2], ["/app/branding", "Brand & documents", FileText], ["/app/crew", "Team", Users], ["/app/settings", "Settings", Settings]] }],
 } satisfies Record<string, { label: string; items: [string, string, typeof Home][] }[]>;
 
-export function WorkspaceFrame({ children, path, name, company, preview = false, onSignOut, admin, weatherUserId }: Props) {
+export function WorkspaceFrame({ children, path, name, company, preview = false, onSignOut, admin, weatherUserId, companyLogo, organizations = [], activeOrganizationId, onOrganizationChange }: Props) {
   const navigate = useNavigate();
   const [paneOpen, setPaneOpen] = useState(() => window.innerWidth >= 768);
   const [search, setSearch] = useState("");
@@ -47,7 +47,7 @@ export function WorkspaceFrame({ children, path, name, company, preview = false,
   return <div className={cn("access-theme access-app", weatherUserId && !preview && "has-weather")}>
     {weatherUserId && !preview && <WeatherBackdrop key={weatherUserId} userId={weatherUserId} />}
     <header className="access-chrome">
-      <div className="access-titlebar"><Link to={href("/app")} className="access-brand"><img src={fasttractLogo} alt="FastTract" width={26} height={26} /><strong>FastTract</strong></Link><span className="access-window-title">{company} — Business workspace</span><span className="access-user">{name}</span></div>
+      <div className="access-titlebar"><Link to={href("/app")} className="access-brand"><img className={companyLogo ? "access-company-logo" : undefined} src={companyLogo || fasttractLogo} alt={companyLogo ? company + " logo" : "FastTract"} width={26} height={26} /><strong>{companyLogo ? company : "FastTract"}</strong></Link><span className="access-window-title">{organizations.length > 1 && onOrganizationChange ? <select aria-label="Switch company" className="access-company-switcher" value={activeOrganizationId} onChange={e => onOrganizationChange(e.target.value)}>{organizations.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select> : company + " — Business workspace"}</span><span className="access-user">{name}</span></div>
       <Tabs defaultValue="home" className="access-ribbon">
         <div className="access-ribbon-tabs">
           <DropdownMenu><DropdownMenuTrigger className="access-file-menu">File</DropdownMenuTrigger><DropdownMenuContent align="start"><DropdownMenuItem onClick={() => openDocument("/app")}>Open overview</DropdownMenuItem><DropdownMenuItem onClick={() => openDocument("/app/settings")}>Account settings</DropdownMenuItem>{onSignOut && <DropdownMenuItem onClick={onSignOut}>Sign out</DropdownMenuItem>}</DropdownMenuContent></DropdownMenu>
