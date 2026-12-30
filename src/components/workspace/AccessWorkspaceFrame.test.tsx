@@ -29,3 +29,13 @@ describe("Access-style workspace", () => {
     expect(within(tabs).queryByRole("link", { name: "Brand & documents" })).not.toBeInTheDocument();
   });
 });
+
+it("shows the active company's logo and switches only through the provided membership choices", () => {
+  const selected: string[] = [];
+  render(<MemoryRouter><WorkspaceFrame path="/app" name="Owner" company="BFC" companyLogo="/bfc.png"
+    organizations={[{ id: "bfc", name: "BFC" }, { id: "lm", name: "Lynchmarc" }]}
+    activeOrganizationId="bfc" onOrganizationChange={id => selected.push(id)}><h1>Workspace</h1></WorkspaceFrame></MemoryRouter>);
+  expect(screen.getByAltText("BFC logo")).toHaveAttribute("src", "/bfc.png");
+  fireEvent.change(screen.getByRole("combobox", { name: "Switch company" }), {target: {value: "lm"}});
+  expect(selected).toEqual(["lm"]);
+});

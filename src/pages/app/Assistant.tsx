@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBranding } from "@/hooks/useBranding";
+import { documentLogo } from "@/lib/documentLogo";
 import { supabase } from "@/integrations/supabase/client";
 import { useVoiceRecorder, useVoiceSpeaker } from "@/hooks/useVoice";
 import { toast } from "sonner";
@@ -51,6 +53,7 @@ export default function Assistant(props: AssistantProps = {}) {
 }
 function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
   const { activeOrg, user } = useAuth();
+  const { branding } = useBranding();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -169,16 +172,20 @@ function AssistantSession({ compact = false, onNavigate }: AssistantProps) {
       const org = activeOrg?.organization as any;
       const orgHeader = org
         ? {
-            name: org.name,
-            address: org.address ?? undefined,
-            email: org.business_profile?.contact_email ?? undefined,
-            phone: org.business_profile?.contact_phone ?? undefined,
-            website: org.business_profile?.website ?? undefined,
+            name: branding?.name ?? org.name,
+            address: branding?.address ?? org.address ?? undefined,
+            email: branding?.email ?? org.business_profile?.contact_email ?? undefined,
+            phone: branding?.phone ?? org.business_profile?.contact_phone ?? undefined,
+            website: branding?.website ?? org.business_profile?.website ?? undefined,
+            brandColor: branding?.brand_color,
+            secondaryColor: branding?.brand_color_secondary,
           }
         : {};
       for (const t of docTools) {
         try {
-          const { blob, filename } = generateDocumentPdf(t.args as DocArgs, orgHeader);
+          const logoDataUrl = await documentLogo(branding?.logo_signed_url);
+          if (!alive.current) return;
+          const { blob, filename } = generateDocumentPdf(t.args as DocArgs, { ...orgHeader, logoDataUrl });
           const url = URL.createObjectURL(blob);
           documentUrls.current.push(url);
           documents.push({

@@ -12,6 +12,7 @@ vi.mock('@/hooks/useVoice',()=>({
  useVoiceRecorder:()=>({recording:false,transcribing:false,start:vi.fn(),stop:vi.fn()}),
  useVoiceSpeaker:()=>({speak:vi.fn(),stop:vi.fn(),speakingId:null,loadingId:null}),
 }));
+vi.mock('@/hooks/useBranding',()=>({useBranding:()=>({branding:null})}));
 vi.mock('@/lib/generateDocumentPdf',()=>({generateDocumentPdf:vi.fn()}));
 vi.mock('sonner',()=>({toast:{error:mocks.error,success:vi.fn()}}));
 beforeEach(()=>{

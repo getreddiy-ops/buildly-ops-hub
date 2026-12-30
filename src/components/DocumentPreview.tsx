@@ -1,3 +1,4 @@
+import { normalHex, lightSurfaceInk, contrastInk } from "@/lib/color";
 import { Branding, DocumentTemplate } from "@/hooks/useBranding";
 import { GENERIC_DOCUMENT_LEGAL_NOTICE } from "@/lib/document-legal-notice";
 
@@ -48,7 +49,9 @@ export function DocumentPreview({
   template,
   body,
 }: Props) {
-  const color = branding?.brand_color ?? "#3b82f6";
+  const color = normalHex(branding?.brand_color) ?? "#3b82f6";
+  const secondary = normalHex(branding?.brand_color_secondary);
+  const ink = lightSurfaceInk(color);
   const label = type === "invoice" ? "INVOICE" : type === "contract" ? "CONTRACT" : "ESTIMATE";
 
   return (
@@ -68,7 +71,7 @@ export function DocumentPreview({
               className="mb-3 max-h-16 max-w-[220px] object-contain"
             />
           ) : (
-            <div className="text-2xl font-bold" style={{ color }}>
+            <div className="text-2xl font-bold" style={{ color: ink }}>
               {branding?.name ?? "Your Company"}
             </div>
           )}
@@ -82,7 +85,7 @@ export function DocumentPreview({
           </div>
         </div>
         <div className="text-right">
-          <div className="text-3xl font-extrabold tracking-tight" style={{ color }}>
+          <div className="text-3xl font-extrabold tracking-tight" style={{ color: ink }}>
             {label}
           </div>
           {documentNumber && (
@@ -114,7 +117,7 @@ export function DocumentPreview({
       {type !== "contract" && lineItems.length > 0 && (
         <table className="mb-6 w-full text-sm">
           <thead>
-            <tr style={{ backgroundColor: color, color: "white" }}>
+            <tr style={{ backgroundColor: secondary ?? color, color: contrastInk(secondary ?? color) }}>
               <th className="px-3 py-2 text-left font-semibold">Description</th>
               <th className="w-20 px-3 py-2 text-right font-semibold">Qty</th>
               <th className="w-28 px-3 py-2 text-right font-semibold">Rate</th>
@@ -149,7 +152,7 @@ export function DocumentPreview({
             )}
             <div
               className="mt-2 flex justify-between border-t-2 pt-2 text-base font-bold"
-              style={{ borderColor: color, color }}
+              style={{ borderColor: color, color: ink }}
             >
               <span>Total</span>
               <span>{money(total)}</span>

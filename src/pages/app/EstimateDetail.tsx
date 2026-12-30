@@ -9,6 +9,7 @@ import { useBranding } from "@/hooks/useBranding";
 import { SendDocumentDialog } from "@/components/SendDocumentDialog";
 import { ArrowLeft, Send, Pencil, Trash2, Download, Briefcase, Copy, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { documentLogo } from "@/lib/documentLogo";
 import { generateDocumentPdf } from "@/lib/generateDocumentPdf";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -27,21 +28,21 @@ export default function EstimateDetail() {
   const [converting, setConverting] = useState(false);
 
   const load = async () => {
-    if (!id) return;
+    if (!id || !activeOrg) return;
     setLoading(true);
     const [{ data: e, error }, { data: li }, { data: job }] = await Promise.all([
-      supabase.from("estimates").select("*, customers(name,email,phone,address)").eq("id", id).maybeSingle(),
+      supabase.from("estimates").select("*, customers(name,email,phone,address)").eq("id", id).eq("organization_id", activeOrg.organization_id).maybeSingle(),
       supabase.from("estimate_line_items").select("*").eq("estimate_id", id).order("position"),
-      supabase.from("org_jobs").select("id").eq("estimate_id", id).maybeSingle(),
+      supabase.from("org_jobs").select("id").eq("estimate_id", id).eq("organization_id", activeOrg.organization_id).maybeSingle(),
     ]);
     if (error) toast.error(error.message);
     setEst(e);
-    setItems(li ?? []);
-    setLinkedJobId(job?.id ?? null);
+    setItems(e ? (li ?? []) : []);
+    setLinkedJobId(e ? (job?.id ?? null) : null);
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { load(); }, [id, activeOrg?.organization_id]);
 
   const convertToJob = async () => {
     if (!est || !activeOrg || !user) return;
@@ -77,8 +78,8 @@ export default function EstimateDetail() {
     nav("/app/estimates");
   };
 
-  const downloadPdf = () => {
-    if (!est) return;
+  const downloadPdf = async () => {
+    if (!est || !activeOrg || est.organization_id !== activeOrg.organization_id) return;
     try {
       const { blob, filename } = generateDocumentPdf(
         {
@@ -99,7 +100,10 @@ export default function EstimateDetail() {
           terms: est.notes ?? undefined,
         },
         {
-          name: branding?.name ?? undefined,
+          name: branding?.name ?? activeOrg.organization?.name,
+          brandColor: branding?.brand_color,
+          secondaryColor: branding?.brand_color_secondary,
+          logoDataUrl: await documentLogo(branding?.logo_signed_url),
           address: branding?.address ?? undefined,
           phone: branding?.phone ?? undefined,
           email: branding?.email ?? undefined,
